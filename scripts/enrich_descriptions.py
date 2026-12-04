@@ -19,6 +19,7 @@ foi removido: descricoes reais com 500 chars ficavam na fila para sempre
 """
 
 import logging
+import math
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -89,6 +90,7 @@ def enrich_linkedin_jobs(
     janela_dias: int | None = None,
     db_path: str | Path | None = None,
     summary_path: str | Path | None = None,
+    delay_seconds: float = 1.0,
 ):
     del janela_dias  # mantido por compatibilidade; a janela foi removida
 
@@ -96,6 +98,8 @@ def enrich_linkedin_jobs(
         raise ValueError("O limite deve ser maior que zero.")
     if max_workers < 1:
         raise ValueError("O numero de workers deve ser maior que zero.")
+    if not math.isfinite(delay_seconds) or delay_seconds < 0:
+        raise ValueError("O delay deve ser um numero finito nao negativo.")
     destino = resolve_sqlite_path(db_path)
     logger.info("Banco selecionado: %s", destino)
     with open(RULES_DIR / "skills.yml", encoding="utf-8") as fh:
@@ -105,17 +109,38 @@ def enrich_linkedin_jobs(
     geo = default_geo_classifier()
 
     with closing(connect_sqlite(destino)) as conn:
-        summary = _enrich_linkedin_connection(conn, extractor, classifier, geo, limit, max_workers)
+        summary = _enrich_linkedin_connection(
+            conn, extractor, classifier, geo, limit, max_workers, delay_seconds=delay_seconds,
+        )
     if summary_path is not None:
         write_summary(summary_path, {"linkedin": summary})
     return summary
 
 
-def _enrich_linkedin_connection(conn, extractor, classifier, geo, limit, max_workers):
+def _enrich_linkedin_connection(
+    conn,
+    extractor,
+    classifier,
+    geo,
+    limit,
+    max_workers,
+    *,
+    delay_seconds: float = 1.0,
+):
     migrate_connection(conn)
     c = conn.cursor()
 
-    query = QUERY_PENDENTES
+    # Prioriza vagas nunca tentadas (mais recentes primeiro) e rotaciona
+    # falhas anteriores pela tentativa mais antiga quando ha `--limit`.
+    query = (
+        QUERY_PENDENTES
+        + """
+        ORDER BY
+          CASE WHEN enrichment_attempted_at IS NULL THEN 0 ELSE 1 END ASC,
+          COALESCE(enrichment_attempted_at, '') ASC,
+          id DESC
+        """
+    )
     args: list = []
     if limit:
         query += " LIMIT ?"
@@ -138,7 +163,7 @@ def _enrich_linkedin_connection(conn, extractor, classifier, geo, limit, max_wor
 
     with PoliteSession(
         user_agent=USER_AGENT,
-        delay_seconds=1.0,
+        delay_seconds=delay_seconds,
         timeout_seconds=12,
         max_retries=2,
         backoff_factor=1.5,
@@ -285,7 +310,16 @@ if __name__ == "__main__":
         description="Enriquece descricoes de vagas do LinkedIn pendentes."
     )
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument(
+        "--delay", type=float, default=1.0,
+        help="Intervalo minimo em segundos entre chamadas ao LinkedIn (padrao: 1.0).",
+    )
     parser.add_argument("--db", type=Path, default=None, help="Banco SQLite a atualizar.")
     parser.add_argument("--summary-json", type=Path, default=None, help="Grava contadores estruturados deste lote.")
     args = parser.parse_args()
-    enrich_linkedin_jobs(limit=args.limit, db_path=args.db, summary_path=args.summary_json)
+    enrich_linkedin_jobs(
+        limit=args.limit,
+        db_path=args.db,
+        summary_path=args.summary_json,
+        delay_seconds=args.delay,
+    )
