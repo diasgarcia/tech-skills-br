@@ -27,8 +27,6 @@ from contextlib import closing
 from pathlib import Path
 from threading import Lock
 
-import yaml
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -37,7 +35,7 @@ from api.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
 from api.enrichment_state import EnrichmentStatus, record_attempt  # noqa: E402
 from api.migrations import migrate_connection  # noqa: E402
 from scraper.classifier import default_classifier  # noqa: E402
-from scraper.config import RULES_DIR, USER_AGENT  # noqa: E402
+from scraper.config import USER_AGENT  # noqa: E402
 from scraper.consolidation import consolidate_description  # noqa: E402
 from scraper.enrichment import BatchStopped, DetailResult, EnrichmentSummary, write_summary  # noqa: E402
 from scraper.enrichment_queries import QUERY_LINKEDIN_PENDENTES as QUERY_PENDENTES  # noqa: E402
@@ -45,7 +43,7 @@ from scraper.geo import default_geo_classifier  # noqa: E402
 from scraper.http_client import PoliteSession  # noqa: E402
 from scraper.models import infer_linkedin_workplace  # noqa: E402
 from scraper.seniority import default_filter  # noqa: E402
-from scraper.skills import SkillExtractor  # noqa: E402
+from scraper.skills import default_extractor  # noqa: E402
 from scraper.sources.linkedin import DETAIL_API_URL, parse_linkedin_description  # noqa: E402
 
 logger = logging.getLogger("enrich")
@@ -102,9 +100,7 @@ def enrich_linkedin_jobs(
         raise ValueError("O delay deve ser um numero finito nao negativo.")
     destino = resolve_sqlite_path(db_path)
     logger.info("Banco selecionado: %s", destino)
-    with open(RULES_DIR / "skills.yml", encoding="utf-8") as fh:
-        rules = yaml.safe_load(fh) or {}
-    extractor = SkillExtractor(rules)
+    extractor = default_extractor()
     classifier = default_classifier()
     geo = default_geo_classifier()
 
