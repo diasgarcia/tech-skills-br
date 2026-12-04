@@ -9,7 +9,7 @@ WEB_FILES = ("index.html", "styles.css", "analytics.js", "app.js")
 API_FILES = ("resumo.json", "areas.json", "tecnologias.json", "vagas.json", "vagas-recentes.json")
 
 
-def build_pages(output: Path, *, web_dir: Path = ROOT / ".github/web", api_dir: Path = ROOT / "api/web") -> None:
+def build_pages(output: Path, *, web_dir: Path = ROOT / "site", api_dir: Path = ROOT / "site/api") -> None:
     inputs = [*(web_dir / name for name in WEB_FILES), *(api_dir / name for name in API_FILES)]
     missing = [str(path) for path in inputs if not path.is_file()]
     if missing:

@@ -9,7 +9,7 @@ from threading import Event, Lock
 
 import pytest
 
-from api.database import connect_sqlite, init_db
+from storage.database import connect_sqlite, init_db
 from scraper.enrichment import DetailResult, EnrichmentSummary, read_summaries, write_summary
 from scraper.skills import SkillExtractor
 from scripts import enrich_descriptions as linkedin

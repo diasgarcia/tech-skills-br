@@ -22,8 +22,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from api.database import connect_sqlite, resolve_sqlite_path
-from api.snapshots import (
+from storage.database import connect_sqlite, resolve_sqlite_path
+from storage.snapshots import (
     ARTIFACT_NAMES, MANIFEST_NAME, assert_current_parent, build_manifest,
     sha256, validate_database, validate_sha256, validate_sqlite, verify_manifest,
 )

@@ -22,12 +22,11 @@ tech-skills-br = "main:main"
 py-modules = ["main"]
 
 [tool.setuptools.packages.find]
-include = ["scraper*", "api*", "scripts*"]
-exclude = ["api.web*"]
+include = ["scraper*", "storage*", "scripts*"]
 
 [tool.setuptools.package-data]
 scraper = ["rules/*.yml"]
-api = ["schema.sql"]
+storage = ["schema.sql"]
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}
@@ -46,10 +45,10 @@ select = ["E4", "E7", "E9", "F", "B", "UP"]
 [tool.ruff.lint.per-file-ignores]
 "scripts/*.py" = ["E402"]
 "tests/*.py" = ["E402"]
-"tests/api/*.py" = ["E402"]
+"tests/storage/*.py" = ["E402"]
 
 [tool.coverage.run]
-source = ["scraper", "api", "scripts"]
+source = ["scraper", "storage", "scripts"]
 branch = true
 
 [tool.coverage.report]

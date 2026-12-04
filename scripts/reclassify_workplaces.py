@@ -12,8 +12,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from api.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
-from api.migrations import migrate_connection  # noqa: E402
+from storage.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
+from storage.migrations import migrate_connection  # noqa: E402
 from scraper.config import workplace_override  # noqa: E402
 from scraper.geo import default_geo_classifier  # noqa: E402
 from scraper.models import infer_linkedin_workplace  # noqa: E402

@@ -4,7 +4,7 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { test } = require("node:test");
 
-const source = fs.readFileSync(path.join(__dirname, "../.github/web/analytics.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../site/analytics.js"), "utf8");
 const key = "tech-skills-br.analytics-consent.v1";
 const id = "G-C8HV127V85";
 const saved = value => JSON.stringify({ value, expiresAt: Date.now() + 100000 });

@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from api.database import init_db
+from storage.database import init_db
 from scraper.classifier import default_classifier
 from scripts.enrich_descriptions import QUERY_PENDENTES, enrich_linkedin_jobs
 

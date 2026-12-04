@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from api.snapshots import sha256
+from storage.snapshots import sha256
 from scripts import publish_huggingface as hf
 
 

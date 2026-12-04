@@ -6,7 +6,7 @@ import sqlite3
 
 import pytest
 
-from api.database import connect_sqlite, init_db, read_connection, resolve_sqlite_path
+from storage.database import connect_sqlite, init_db, read_connection, resolve_sqlite_path
 
 
 def test_resolucao_nao_cria_diretorio_antes_de_conectar(tmp_path):

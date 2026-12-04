@@ -31,9 +31,9 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from api.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
-from api.enrichment_state import EnrichmentStatus, record_attempt  # noqa: E402
-from api.migrations import migrate_connection  # noqa: E402
+from storage.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
+from storage.enrichment_state import EnrichmentStatus, record_attempt  # noqa: E402
+from storage.migrations import migrate_connection  # noqa: E402
 from scraper.classifier import default_classifier  # noqa: E402
 from scraper.config import USER_AGENT  # noqa: E402
 from scraper.consolidation import consolidate_description  # noqa: E402

@@ -35,7 +35,7 @@ class Element {
   getBoundingClientRect() { return { top: 100, bottom: 130, left: 10, right: 440, width: 430, height: 430 }; }
 }
 
-const source = fs.readFileSync(path.join(__dirname, "../.github/web/app.js"), "utf8");
+const source = fs.readFileSync(path.join(__dirname, "../site/app.js"), "utf8");
 const walk = node => [node, ...node.childNodes.flatMap(walk)];
 
 function runtime(fetch = () => { throw new Error("Rede não autorizada no teste"); }) {

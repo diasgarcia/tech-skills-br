@@ -9,8 +9,8 @@ from datetime import date, datetime, UTC
 
 import pytest
 
-from api.dates import parse_published_date, reference_date_from_csv
-from api.database import connect_sqlite, read_connection
+from storage.dates import parse_published_date, reference_date_from_csv
+from storage.database import connect_sqlite, read_connection
 from scripts.import_csv import _canonical_company, importar
 
 REFERENCIA = date(2026, 7, 31)

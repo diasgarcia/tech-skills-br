@@ -1,11 +1,11 @@
-"""Exporta os dados consolidados do banco SQLite para a pasta `api/web/`.
+"""Exporta os dados consolidados do banco SQLite para a pasta `site/api/`.
 
 Gera os endpoints estaticos JSON que alimentam o site e funcionam como uma API publica:
-  - `api/web/resumo.json`      -> Metadados gerais, KPIs e distribuicoes
-  - `api/web/vagas.json`       -> Lista consolidada de todas as vagas
-  - `api/web/vagas-recentes.json` -> Anuncios publicados nos ultimos 30 dias
-  - `api/web/areas.json`       -> Ranking das areas tecnicas
-  - `api/web/tecnologias.json`  -> Ranking de tecnologias citadas nos anuncios
+  - `site/api/resumo.json`      -> Metadados gerais, KPIs e distribuicoes
+  - `site/api/vagas.json`       -> Lista consolidada de todas as vagas
+  - `site/api/vagas-recentes.json` -> Anuncios publicados nos ultimos 30 dias
+  - `site/api/areas.json`       -> Ranking das areas tecnicas
+  - `site/api/tecnologias.json`  -> Ranking de tecnologias citadas nos anuncios
 """
 
 from __future__ import annotations
@@ -22,10 +22,10 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from api.database import read_connection
+from storage.database import read_connection
 from scraper.models import normalize_location
 
-PAGES_API_DIR = ROOT_DIR / "api" / "web"
+PAGES_API_DIR = ROOT_DIR / "site" / "api"
 
 logger = logging.getLogger(__name__)
 
@@ -331,7 +331,7 @@ def export_all_pages_data(
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
-    parser = argparse.ArgumentParser(description="Exporta a API JSON estática para api/web/.")
+    parser = argparse.ArgumentParser(description="Exporta a API JSON estática para site/api/.")
     parser.add_argument("--output-dir", type=Path, default=None, help="Diretório de saída.")
     parser.add_argument("--db", type=Path, default=None, help="Arquivo SQLite existente.")
     args = parser.parse_args()

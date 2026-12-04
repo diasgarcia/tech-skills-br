@@ -14,8 +14,8 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from api.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
-from api.migrations import migrate_connection  # noqa: E402
+from storage.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
+from storage.migrations import migrate_connection  # noqa: E402
 from scraper.quality import (  # noqa: E402
     affected_sources,
     assess_history,

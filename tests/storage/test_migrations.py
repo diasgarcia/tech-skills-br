@@ -3,8 +3,8 @@ from contextlib import closing
 
 import pytest
 
-from api.enrichment_state import EnrichmentStatus, record_attempt
-from api.migrations import migrate_connection
+from storage.enrichment_state import EnrichmentStatus, record_attempt
+from storage.migrations import migrate_connection
 
 
 @pytest.fixture
@@ -57,7 +57,7 @@ def test_migracao_recusa_esquema_futuro_sem_modificar(legacy):
 
 
 def test_falha_na_migracao_desfaz_colunas_e_preserva_dados(legacy, monkeypatch):
-    from api import migrations
+    from storage import migrations
     monkeypatch.setattr(migrations, "ADDITIONAL_COLUMNS", {"campo": "TEXT", "invalido": "?!"})
 
     with pytest.raises(sqlite3.OperationalError):

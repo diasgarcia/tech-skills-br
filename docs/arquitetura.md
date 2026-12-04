@@ -1,6 +1,6 @@
 # Organização do código
 
-O projeto usa funções para regras e transformações. Classes encapsulam conexões, clientes e estado de execução. Não há uma API HTTP neste repositório: `api/` contém persistência; o painel consome arquivos JSON estáticos.
+O projeto usa funções para regras e transformações. Classes encapsulam conexões, clientes e estado de execução. Não há uma API HTTP neste repositório: `storage/` contém persistência SQLite; `site/` contém o painel estático que consome os JSON publicados em `/api/*.json`.
 
 | Responsabilidade | Local |
 | --- | --- |
@@ -14,12 +14,12 @@ O projeto usa funções para regras e transformações. Classes encapsulam conex
 | Regras, classificação e extração | `scraper/rules/`, classificadores e `scraper/skills.py` |
 | Política de descrição e nome da empresa | `scraper/consolidation.py` |
 | Pendências e resultados de enriquecimento | `scraper/enrichment_queries.py`, `scraper/enrichment.py` |
-| SQLite, esquema e migrações | `api/database.py`, `api/schema.sql`, `api/migrations.py` |
-| Estados internos de enriquecimento | `api/enrichment_state.py` |
-| Validação e entrega de snapshots | `api/snapshots.py`, `scripts/release_snapshot.py` |
+| SQLite, esquema e migrações | `storage/database.py`, `storage/schema.sql`, `storage/migrations.py` |
+| Estados internos de enriquecimento | `storage/enrichment_state.py` |
+| Validação e entrega de snapshots | `storage/snapshots.py`, `scripts/release_snapshot.py` |
 | Exportação e publicação do Parquet | `scripts/export_kaggle.py` |
 | Dados do site, relatório e gráficos | `scripts/export_pages_data.py`, `scripts/report_db.py`, `scripts/export_readme_charts.py` |
-| Interface e montagem do Pages | `.github/web/`, `scripts/build_pages.py` |
+| Interface e montagem do Pages | `site/`, `scripts/build_pages.py` |
 
 Os scripts de importação e enriquecimento ainda coordenam parte das regras e da persistência. A separação é incremental; não foi criada uma camada genérica de serviços ou repositórios.
 
@@ -154,7 +154,7 @@ O Hugging Face usa a variável `HF_REPO_ID` no formato `usuário/dataset` e o se
 
 As localidades usam o normalizador comum na coleta, na importação e na exportação JSON. Quando o estado está explícito, o formato é `Cidade, UF`, inclusive para estados escritos por extenso. País redundante é removido somente quando a UF foi identificada. Sem UF, a cidade e o país informado são preservados. Não inferimos estado pelo nome da cidade ou pelo polo. Variações de local remoto viram `Remoto` e de abrangência nacional viram `Brasil`, sem mudar a classificação de modalidade.
 
-O site carrega `.github/web/analytics.js`, incluído pelo build do Pages. O Google Analytics só é ativado no endereço publicado e após o aceite do visitante. O botão Privacidade permite rever a escolha. Os eventos próprios registram abas e cliques em links, sem enviar texto de buscas ou dados de anúncios. Localhost não envia estatísticas. A medição de acessos é separada do banco e das métricas de coleta.
+O site carrega `site/analytics.js`, incluído pelo build do Pages. O Google Analytics só é ativado no endereço publicado e após o aceite do visitante. O botão Privacidade permite rever a escolha. Os eventos próprios registram abas e cliques em links, sem enviar texto de buscas ou dados de anúncios. Localhost não envia estatísticas. A medição de acessos é separada do banco e das métricas de coleta.
 
 O corpo do commit diário e o relatório Markdown destacam as vagas novas que ainda
 estão na base e entraram naquele dia. Os dois recebem a mesma data do workflow.

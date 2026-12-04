@@ -1,6 +1,6 @@
 import sqlite3
 
-from api.database import init_db
+from storage.database import init_db
 from scripts.reclassify_workplaces import reclassify_linkedin_workplaces
 
 

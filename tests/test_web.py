@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup
 import pytest
 
 
-INDEX_PATH = Path(__file__).resolve().parents[1] / ".github" / "web" / "index.html"
+INDEX_PATH = Path(__file__).resolve().parents[1] / "site" / "index.html"
 KAGGLE_DATASET_URL = (
     "https://www.kaggle.com/datasets/rafaeldiasgarcia/tech-skills-br"
 )

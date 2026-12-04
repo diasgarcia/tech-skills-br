@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from api.database import init_db
+from storage.database import init_db
 from scripts.collection_health import check, freshness, load_history, main, record
 from scraper.models import Job, SourceStats
 from scraper.quality import build_metrics, write_metrics

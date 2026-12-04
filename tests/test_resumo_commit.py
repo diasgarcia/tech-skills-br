@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from api.database import connect_sqlite, init_db
+from storage.database import connect_sqlite, init_db
 from scripts.resumo_commit import main, resumir
 
 

@@ -127,8 +127,8 @@ def read_connection(db_path: str | Path | None = None) -> Iterator[sqlite3.Conne
 
 
 def init_db(db_path: str | Path | None = None, *, recreate: bool = False) -> Path | str:
-    """Cria o banco SQLite (se ausente) aplicando `api/schema.sql`."""
-    from api.migrations import SCHEMA_VERSION
+    """Cria o banco SQLite (se ausente) aplicando `storage/schema.sql`."""
+    from storage.migrations import SCHEMA_VERSION
 
     path = resolve_sqlite_path(db_path)
     schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")

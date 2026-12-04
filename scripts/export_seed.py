@@ -14,7 +14,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from api.database import database_url, read_connection, url_sem_senha  # noqa: E402
+from storage.database import database_url, read_connection, url_sem_senha  # noqa: E402
 from scraper.config import PROJECT_ROOT  # noqa: E402
 
 logger = logging.getLogger("export_seed")
