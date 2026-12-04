@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from contextlib import closing
 from pathlib import Path
 
 import pytest
 
-from api.database import database_url, make_engine
+from api.database import connect_sqlite, database_url
 
 
 @pytest.fixture(autouse=True)
@@ -57,13 +58,10 @@ def test_argumento_vence_o_ambiente(monkeypatch):
     assert url == "sqlite:///data/x.db"
 
 
-def test_engine_sqlite_recebe_check_same_thread(tmp_path):
-    engine = make_engine(tmp_path / "t.db")
-    try:
-        dialect = engine.dialect.name
-        creator = engine.pool._creator
-    finally:
-        engine.dispose()
+def test_connect_sqlite_cria_e_habilita_foreign_keys(tmp_path):
+    db_file = tmp_path / "t.db"
+    with closing(connect_sqlite(db_file, create=True)) as conn:
+        fk = conn.execute("PRAGMA foreign_keys").fetchone()[0]
 
-    assert dialect == "sqlite"
-    assert creator  # engine criado sem erro
+    assert db_file.exists()
+    assert fk == 1
