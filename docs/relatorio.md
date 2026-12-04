@@ -538,3 +538,7 @@ Reorganizei a arquitetura e os pipelines de CI sem alterar as coletas diárias n
 - Movi os parsers de páginas de detalhe de `scripts/enrich_outras_fontes.py` para seus coletores em `scraper/sources/` e unifiquei as chaves de diagnóstico em `scraper/enrichment.py`.
 - Removi a dependência de `SQLAlchemy`, consolidando o banco em `sqlite3` puro com fonte única de esquema (`schema.sql`) mantendo 100% de compatibilidade com a versão 3 dos snapshots existentes.
 - Renomeei `api/` para `storage/` (e `tests/api/` para `tests/storage/`) e movi o frontend estático de `.github/web/` para `site/` (com geração local dos JSON em `site/api/`, preservando `/api/*.json` no Pages).
+- Adicionei o ambiente de desenvolvimento em container (`.devcontainer/` com Python 3.12, Node.js 22, `gh`, `sqlite3`, `jq` e `git-lfs`).
+- Padronizei os seis workflows do Actions com steps atômicos, sem comentários excedentes nem emojis, criando três composite actions adicionais (`setup-python-env`, `build-pages-site`, `run-kaggle-notebook`) e renomeando `publish_kaggle.yml` para `publish_datasets.yml`.
+- Criei `scripts/workflow_summary.py`, adicionei funil estruturado em `collection_metrics.json`, `--summary-json` em `scripts/import_csv.py` e melhorei a saída do terminal em `main.py` para exibir claramente funil de filtros, resultado por fonte, enriquecimento e status de cada entrega nos resumos do Actions.
+- Atualizei a wiki do repositório (`Arquitetura`, `Automacao-e-Deploy`, `Limites-e-Bloqueios`, `Modelo-de-Dados` e `Manual-de-Uso`) para refletir a arquitetura e os fluxos atuais.
