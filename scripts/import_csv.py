@@ -495,12 +495,29 @@ def importar(
     }
 
 
+def _escrever_resumo_json(path: Path, payload: dict) -> None:
+    import json
+    from tempfile import NamedTemporaryFile
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+            temporary = Path(stream.name)
+            json.dump(payload, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+        temporary.replace(path)
+    finally:
+        if temporary is not None and temporary.exists():
+            temporary.unlink()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Importa o CSV de vagas do scraper para o SQLite.",
     )
-    parser.add_argument("--csv", type=Path, default=None,
-                        help="CSV a importar (padrão: o mais recente em output/).")
+    parser.add_argument("--csv", type=Path, action="append", default=None,
+                        help="CSV a importar (repita para varios; padrao: o mais recente em output/).")
     parser.add_argument(
         "--db", default=None, metavar="DESTINO",
         help="Banco de destino: caminho de arquivo SQLite. "
@@ -516,26 +533,54 @@ def main(argv: list[str] | None = None) -> int:
             "Fixe este valor ao importar um snapshot versionado."
         ),
     )
+    parser.add_argument(
+        "--summary-json", type=Path, default=None,
+        help="Grava os contadores consolidados da importacao em JSON.",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
         level=logging.INFO, format="%(levelname)-7s %(message)s", stream=sys.stdout
     )
 
-    csv_path = args.csv or csv_mais_recente(PROJECT_ROOT / "output")
-    resultado = importar(
-        csv_path, args.db, recriar=args.recriar, referencia=args.referencia
-    )
+    csv_paths = args.csv or [csv_mais_recente(PROJECT_ROOT / "output")]
+    acumulado = {
+        "schema_version": 1,
+        "csvs": [],
+        "criadas": 0,
+        "atualizadas": 0,
+        "sem_data": 0,
+        "nao_tech": 0,
+        "total": 0,
+        "db": "",
+    }
+    for indice, csv_path in enumerate(csv_paths):
+        resultado = importar(
+            csv_path,
+            args.db,
+            recriar=args.recriar and indice == 0,
+            referencia=args.referencia,
+        )
+        acumulado["csvs"].append(resultado["csv"])
+        acumulado["criadas"] += resultado["criadas"]
+        acumulado["atualizadas"] += resultado["atualizadas"]
+        acumulado["sem_data"] += resultado["sem_data"]
+        acumulado["nao_tech"] += resultado["nao_tech"]
+        acumulado["total"] = resultado["total"]
+        acumulado["db"] = resultado["db"]
 
-    print()
-    print(f"  CSV .............. {resultado['csv']}")
-    print(f"  Data de referência {resultado['referencia']}")
-    print(f"  Criadas .......... {resultado['criadas']}")
-    print(f"  Atualizadas ...... {resultado['atualizadas']}")
-    print(f"  Sem data ......... {resultado['sem_data']}")
-    print(f"  Fora do escopo ... {resultado['nao_tech']}")
-    print(f"  Total no banco ... {resultado['total']}")
-    print(f"  Banco ............ {resultado['db']}")
+        print()
+        print(f"  CSV .............. {resultado['csv']}")
+        print(f"  Data de referência {resultado['referencia']}")
+        print(f"  Criadas .......... {resultado['criadas']}")
+        print(f"  Atualizadas ...... {resultado['atualizadas']}")
+        print(f"  Sem data ......... {resultado['sem_data']}")
+        print(f"  Fora do escopo ... {resultado['nao_tech']}")
+        print(f"  Total no banco ... {resultado['total']}")
+        print(f"  Banco ............ {resultado['db']}")
+
+    if args.summary_json is not None:
+        _escrever_resumo_json(args.summary_json, acumulado)
 
     return 0
 

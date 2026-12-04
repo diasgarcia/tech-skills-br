@@ -169,8 +169,10 @@ def build_metrics(
     raw_jobs: int,
     requests: int,
     full_scope: bool,
+    funnel: dict[str, int] | None = None,
 ) -> dict:
     alerts = assess_current(jobs, stats, full_scope=full_scope)
+    eligible_by_source = Counter(job.source for job in jobs)
     failed_sources = sorted({stat.source for stat in stats if stat.errors})
     if failed_sources:
         alerts.append(QualityAlert(
@@ -188,10 +190,12 @@ def build_metrics(
         "raw_jobs": raw_jobs,
         "eligible_jobs": len(jobs),
         "requests": requests,
+        **({"funnel": dict(funnel)} if funnel is not None else {}),
         "source_stats": [
             {
                 "source": stat.source,
                 "raw_jobs": stat.raw_jobs,
+                "eligible_jobs": eligible_by_source.get(stat.source, 0),
                 "requests": stat.requests_made,
                 "errors": list(stat.errors),
                 **(

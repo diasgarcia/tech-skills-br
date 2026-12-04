@@ -47,7 +47,12 @@ def load_history(conn, limit: int = 5, *, before: str | None = None) -> list[dic
     ]
 
 
-def check(metrics_path: Path, db_path: str | Path | None = None) -> dict:
+def check(
+    metrics_path: Path,
+    db_path: str | Path | None = None,
+    *,
+    write_step_summary: bool = True,
+) -> dict:
     metrics = load_metrics(metrics_path)
     collected = datetime.fromisoformat(metrics["collected_at"])
     if collected.tzinfo is None:
@@ -70,11 +75,11 @@ def check(metrics_path: Path, db_path: str | Path | None = None) -> dict:
         json.dumps(metrics, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
-    print_alerts(metrics)
+    print_alerts(metrics, write_step_summary=write_step_summary)
     return metrics
 
 
-def print_alerts(metrics: dict) -> None:
+def print_alerts(metrics: dict, *, write_step_summary: bool = True) -> None:
     output_path = os.getenv("GITHUB_OUTPUT")
     if os.getenv("GITHUB_ACTIONS") == "true" and output_path:
         failed_sources = affected_sources(metrics)
@@ -97,7 +102,7 @@ def print_alerts(metrics: dict) -> None:
                 message += " A rodada segue como parcial; o erro sera sinalizado apos as publicacoes."
             print(f"::warning title={title}::{message}")
             summary_path = os.getenv("GITHUB_STEP_SUMMARY")
-            if summary_path:
+            if write_step_summary and summary_path:
                 with Path(summary_path).open("a", encoding="utf-8") as summary:
                     summary.write(f"\n## {title}\n\n{message}\n")
 
@@ -182,11 +187,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--db", type=Path, default=None)
     parser.add_argument("--max-age-hours", type=float, default=24)
     parser.add_argument("--warn-only", action="store_true", help="Frescor atrasado gera aviso, sem erro de saida.")
+    parser.add_argument(
+        "--no-step-summary", action="store_true",
+        help="Nao escreve blocos avulsos em GITHUB_STEP_SUMMARY (usado quando o resumo unificado gera a secao).",
+    )
     args = parser.parse_args(argv)
     db_path = resolve_sqlite_path(args.db)
 
     if args.command == "check":
-        return int(has_blocking_alerts(check(args.metrics, db_path)))
+        return int(has_blocking_alerts(
+            check(args.metrics, db_path, write_step_summary=not args.no_step_summary)
+        ))
     if args.command == "record":
         record(args.metrics, db_path)
         return 0
