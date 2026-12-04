@@ -36,7 +36,7 @@ output/
 
 # API estatica gerada em cada rodada: o Pages usa o artifact do deploy,
 # nao os arquivos commitados (plano #24).
-api/web/
+site/api/
 
 # Editores / SO
 .vscode/

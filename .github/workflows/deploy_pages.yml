@@ -6,8 +6,7 @@ on:
       - main
     paths:
       - 'README.md'
-      - 'api/web/**'
-      - '.github/web/**'
+      - 'site/**'
       - 'scraper/charts.py'
       - 'scripts/export_readme_charts.py'
       - '.github/workflows/deploy_pages.yml'
