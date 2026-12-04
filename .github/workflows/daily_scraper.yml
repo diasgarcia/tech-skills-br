@@ -21,10 +21,177 @@ on:
         required: false
         default: ''
         type: string
+      usar_runner_local:
+        description: 'Tentar coleta no runner local Windows (automatico na rodada 3 cron)'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
+  resolve-runner:
+    name: Preparar rodada e escolher runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      data_hoje: ${{ steps.round_date.outputs.DATA_HOJE }}
+      dia_resumo: ${{ steps.round_date.outputs.DIA_RESUMO }}
+      use_local: ${{ steps.choose.outputs.use_local }}
+      runner_reason: ${{ steps.choose.outputs.reason }}
+    steps:
+      - name: Registrar data da rodada (Brasilia)
+        id: round_date
+        run: |
+          TZ=America/Sao_Paulo date +'DATA_HOJE=%d/%m/%Y%nDIA_RESUMO=%Y-%m-%d' >> "$GITHUB_OUTPUT"
+
+      - name: Verificar disponibilidade do runner local Windows
+        id: choose
+        env:
+          ORIGEM_INPUT: ${{ github.event.inputs.origem }}
+          RODADA_INPUT: ${{ github.event.inputs.rodada }}
+          USAR_LOCAL_INPUT: ${{ github.event.inputs.usar_runner_local }}
+          RUNNER_STATUS_TOKEN: ${{ secrets.RUNNER_STATUS_TOKEN }}
+        run: |
+          ELEGIVEL=0
+          if [ "$USAR_LOCAL_INPUT" = "true" ]; then
+            ELEGIVEL=1
+          elif [ "$ORIGEM_INPUT" = "cron" ] && [ "$RODADA_INPUT" = "3" ]; then
+            ELEGIVEL=1
+          fi
+
+          if [ "$ELEGIVEL" != "1" ]; then
+            echo "use_local=false" >> "$GITHUB_OUTPUT"
+            echo "reason=rodada-nuvem" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$RUNNER_STATUS_TOKEN" ]; then
+            echo "::warning title=RUNNER_STATUS_TOKEN ausente::Seguindo com coleta na nuvem (ubuntu-latest)."
+            echo "use_local=false" >> "$GITHUB_OUTPUT"
+            echo "reason=sem-token" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          ONLINE=$(GH_TOKEN="$RUNNER_STATUS_TOKEN" gh api "repos/${GITHUB_REPOSITORY}/actions/runners" \
+            --paginate \
+            --jq '[.runners[] | select(.status == "online" and .busy == false and any(.labels[]?.name; . == "local-collect"))] | length' 2>/dev/null | awk '{s+=$1} END {print s+0}' || echo 0)
+
+          if [ "${ONLINE:-0}" -ge 1 ]; then
+            echo "use_local=true" >> "$GITHUB_OUTPUT"
+            echo "reason=local-online" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Runner local offline::PC Windows indisponivel; seguindo com coleta na nuvem (ubuntu-latest)."
+            echo "use_local=false" >> "$GITHUB_OUTPUT"
+            echo "reason=local-offline" >> "$GITHUB_OUTPUT"
+          fi
+
+  collect-local:
+    name: Coleta de Vagas nos Portais (PC Local)
+    needs: resolve-runner
+    if: needs.resolve-runner.outputs.use_local == 'true'
+    concurrency:
+      group: vagas-collect
+      cancel-in-progress: false
+    runs-on: [self-hosted, windows, local-collect]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: powershell
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: .
+      PYTHONUTF8: '1'
+      PYTHONIOENCODING: utf-8
+    outputs:
+      brutas: ${{ steps.collect.outputs.brutas }}
+      elegiveis: ${{ steps.collect.outputs.elegiveis }}
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Limpar diretorios temporarios da execucao anterior
+        run: |
+          Remove-Item -Recurse -Force -ErrorAction SilentlyContinue output, data
+
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
+
+      - name: Instalar dependencias Python
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -m pip install --upgrade pip
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pip install -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Baixar snapshot de referencia (planejamento LinkedIn)
+        run: |
+          python scripts/release_snapshot.py download --allow-legacy
+          if ($LASTEXITCODE -ne 0) {
+            Write-Output "::warning title=Snapshot de referencia indisponivel::Seguindo com janela padrao de 24h no LinkedIn."
+          }
+
+      - name: Coletar vagas nos portais
+        id: collect
+        env:
+          FONTES_INPUT: ${{ github.event.inputs.fontes }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $flags = @('--max-pages', '200', '--no-enrich', '--quality-gate')
+          if (Test-Path 'data/vagas.db') {
+            $flags += @('--state-db', 'data/vagas.db')
+          }
+          if (-not [string]::IsNullOrWhiteSpace($env:FONTES_INPUT)) {
+            $flags += '--sources'
+            $flags += ($env:FONTES_INPUT -split '\s+' | Where-Object { $_ })
+          }
+          python main.py @flags
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $metrics = Get-Content -Raw -Encoding UTF8 'output/collection_metrics.json' | ConvertFrom-Json
+          Add-Content -Encoding UTF8 -Path $env:GITHUB_OUTPUT -Value "brutas=$($metrics.raw_jobs)"
+          Add-Content -Encoding UTF8 -Path $env:GITHUB_OUTPUT -Value "elegiveis=$($metrics.eligible_jobs)"
+
+      - name: Gerar resumo da coleta
+        if: always()
+        run: |
+          python scripts/workflow_summary.py collect --metrics output/collection_metrics.json
+
+      - name: Enviar artefato da coleta para consolidacao
+        uses: actions/upload-artifact@v7
+        with:
+          name: coleta-rodada-local-${{ github.run_id }}
+          path: |
+            output/vagas_*.csv
+            output/collection_metrics.json
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Preservar dados brutos em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: recuperacao-coleta-bruta-local-${{ github.run_id }}
+          path: |
+            output/*.csv
+            output/collection_metrics.json
+          retention-days: 7
+          if-no-files-found: warn
+
   collect:
     name: Coleta de Vagas nos Portais
+    needs: [resolve-runner, collect-local]
+    if: ${{ !cancelled() && (needs.resolve-runner.outputs.use_local != 'true' || needs.collect-local.result != 'success') }}
     concurrency:
       group: vagas-collect
       cancel-in-progress: false
@@ -41,19 +208,12 @@ jobs:
     outputs:
       brutas: ${{ steps.collect.outputs.brutas }}
       elegiveis: ${{ steps.collect.outputs.elegiveis }}
-      data_hoje: ${{ steps.round_date.outputs.DATA_HOJE }}
-      dia_resumo: ${{ steps.round_date.outputs.DIA_RESUMO }}
 
     steps:
       - name: Baixar repositorio
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-
-      - name: Registrar data da rodada (Brasilia)
-        id: round_date
-        run: |
-          TZ=America/Sao_Paulo date +'DATA_HOJE=%d/%m/%Y%nDIA_RESUMO=%Y-%m-%d' >> "$GITHUB_OUTPUT"
 
       - name: Configurar ambiente Python
         uses: ./.github/actions/setup-python-env
@@ -87,7 +247,7 @@ jobs:
       - name: Enviar artefato da coleta para consolidacao
         uses: actions/upload-artifact@v7
         with:
-          name: coleta-rodada-${{ github.run_id }}
+          name: coleta-rodada-cloud-${{ github.run_id }}
           path: |
             output/vagas_*.csv
             output/collection_metrics.json
@@ -107,7 +267,8 @@ jobs:
 
   scrape-and-update:
     name: Consolidacao, Enriquecimento e Publicacao
-    needs: collect
+    needs: [resolve-runner, collect-local, collect]
+    if: ${{ !cancelled() && (needs.collect-local.result == 'success' || needs.collect.result == 'success') }}
     concurrency:
       group: vagas-snapshot-latest
       cancel-in-progress: false
@@ -122,10 +283,10 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       PYTHONPATH: .
-      DATA_HOJE: ${{ needs.collect.outputs.data_hoje }}
-      DIA_RESUMO: ${{ needs.collect.outputs.dia_resumo }}
-      BRUTAS: ${{ needs.collect.outputs.brutas }}
-      ELEGIVEIS: ${{ needs.collect.outputs.elegiveis }}
+      DATA_HOJE: ${{ needs.resolve-runner.outputs.data_hoje }}
+      DIA_RESUMO: ${{ needs.resolve-runner.outputs.dia_resumo }}
+      BRUTAS: ${{ needs.collect-local.result == 'success' && needs.collect-local.outputs.brutas || needs.collect.outputs.brutas }}
+      ELEGIVEIS: ${{ needs.collect-local.result == 'success' && needs.collect-local.outputs.elegiveis || needs.collect.outputs.elegiveis }}
 
     outputs:
       snapshot_id: ${{ steps.consolidation.outputs.snapshot_id }}
@@ -142,7 +303,7 @@ jobs:
       - name: Baixar artefato da coleta
         uses: actions/download-artifact@v8
         with:
-          name: coleta-rodada-${{ github.run_id }}
+          name: ${{ needs.collect-local.result == 'success' && format('coleta-rodada-local-{0}', github.run_id) || format('coleta-rodada-cloud-{0}', github.run_id) }}
           path: output
 
       - name: Definir modo e rodada da execucao
