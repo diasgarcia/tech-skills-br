@@ -199,6 +199,11 @@ def build_metrics(
                     if stat.collection_profile is not None
                     else {}
                 ),
+                **(
+                    {"unfetched_terms": list(stat.unfetched_terms)}
+                    if stat.unfetched_terms
+                    else {}
+                ),
             }
             for stat in stats
         ],

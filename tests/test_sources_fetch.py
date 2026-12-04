@@ -144,7 +144,7 @@ def test_linkedin_pagina_deduplica_e_para_em_repeticao():
     assert starts == [0, 10]
     assert all(p["f_TPR"] == "r86400" for p in session.chamadas)
     assert all(p["sortBy"] == "DD" for p in session.chamadas)
-    assert source.stats.collection_profile == "last-24h-v4"
+    assert source.stats.collection_profile == "last-24h-v5"
 
 
 def test_linkedin_exclui_plural_e_preserva_singular_sem_mudar_lista_global(monkeypatch):

@@ -29,7 +29,15 @@ import re
 
 from bs4 import BeautifulSoup
 
-from ..config import load_source_term_exclusions, workplace_override
+from ..classifier import default_classifier
+from ..config import (
+    Settings,
+    expand_linkedin_terms,
+    load_source_term_exclusions,
+    workplace_override,
+)
+from ..http_client import PoliteSession
+from ..linkedin_state import WINDOW_24H_SECONDS, linkedin_collection_profile
 from ..models import (
     HIBRIDO,
     NAO_INFORMADO,
@@ -39,6 +47,7 @@ from ..models import (
     normalize,
     normalize_workplace,
 )
+from ..seniority import default_filter
 from .base import JobSource
 
 
@@ -77,18 +86,76 @@ class LinkedInSource(JobSource):
 
     name = "linkedin"
     label = "LinkedIn Jobs"
-    COLLECTION_PROFILE = "last-24h-v4"
+    COLLECTION_PROFILE = linkedin_collection_profile(WINDOW_24H_SECONDS)
     # O portal entrega ate ~1.000 vagas por termo (medido: sem repeticao
     # pagina a pagina ate o start=990). O teto classico da busca guest.
     MAX_PAGES_PER_TERM = 100
 
+    def __init__(self, session: PoliteSession, settings: Settings) -> None:
+        super().__init__(session, settings)
+        self._window_seconds = settings.linkedin_window_seconds
+        self.stats.collection_profile = linkedin_collection_profile(self._window_seconds)
+        self._known_ids = settings.linkedin_known_ids
+        self._extra_match_rules: dict[str, list[str]] = {}
+        self._seniority_filter = (
+            default_filter() if (self._known_ids and settings.only_junior) else None
+        )
+        self._classifier = (
+            default_classifier() if (self._known_ids and settings.only_junior) else None
+        )
+
+    def _term_match_signals(self, term: str) -> list[str]:
+        return self._extra_match_rules.get(term) or super()._term_match_signals(term)
+
+    def _order_terms(self, terms: list[str]) -> list[str]:
+        priority = self.settings.linkedin_priority_terms
+        if not priority:
+            return terms
+        available = set(terms)
+        front: list[str] = []
+        seen: set[str] = set()
+        for term in priority:
+            if term in available and term not in seen:
+                front.append(term)
+                seen.add(term)
+        if not front:
+            return terms
+        return front + [term for term in terms if term not in seen]
+
+    def _is_early_stop_page(self, batch: list[Job]) -> bool:
+        """Indica se a pagina so trouxe vagas elegiveis ja presentes no banco."""
+        if not self._known_ids:
+            return False
+        known_hits = 0
+        for job in batch:
+            if job.external_id in self._known_ids:
+                known_hits += 1
+                continue
+            if self._seniority_filter is not None and self._classifier is not None:
+                if (
+                    self._seniority_filter.blocks_entry(job.title, job.description)
+                    or not self._seniority_filter.is_entry_level(job.title)
+                    or not self._classifier.is_tech(job.title, job.description)
+                ):
+                    continue
+            return False
+        return known_hits > 0
+
     def fetch(self, terms: list[str]) -> list[Job]:
-        excluded = load_source_term_exclusions(self.name)
-        return super().fetch([term for term in terms if term not in excluded])
+        effective, extra_match_rules = expand_linkedin_terms(
+            terms,
+            excluded=load_source_term_exclusions(self.name),
+            term_match_rules=self.settings.term_match_rules,
+        )
+        self._extra_match_rules = extra_match_rules
+        ordered = self._order_terms(effective)
+        return super().fetch(ordered)
 
     def fetch_term(self, term: str) -> list[Job]:
         jobs: list[Job] = []
         seen: set[str] = set()
+        consecutive_known_pages = 0
+        known_pages_stop = self.settings.linkedin_known_pages_stop
 
         start_page = max(0, self.settings.start_page - 1)
         end_page = max(start_page + 1, self.page_limit())
@@ -99,7 +166,7 @@ class LinkedInSource(JobSource):
                 params={
                     "keywords": term,
                     "geoId": GEO_ID_BRASIL,
-                    "f_TPR": FILTRO_ULTIMAS_24_HORAS,
+                    "f_TPR": f"r{self._window_seconds}",
                     "sortBy": ORDENACAO_MAIS_RECENTES,
                     "start": page * RESULTADOS_POR_PAGINA,
                 },
@@ -120,9 +187,23 @@ class LinkedInSource(JobSource):
                 novos += 1
                 jobs.append(job)
 
-
             if novos == 0:
                 break  # a API comecou a repetir resultados
+
+            if known_pages_stop > 0 and self._known_ids:
+                if self._is_early_stop_page(batch):
+                    consecutive_known_pages += 1
+                    if consecutive_known_pages >= known_pages_stop:
+                        logger.debug(
+                            "[linkedin] '%s': parada antecipada na pagina %d "
+                            "(%d paginas seguidas ja conhecidas no banco).",
+                            term,
+                            page + 1,
+                            consecutive_known_pages,
+                        )
+                        break
+                else:
+                    consecutive_known_pages = 0
 
         return jobs
 
