@@ -34,7 +34,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from pathlib import Path
 
 from ..checkpoints import CHECKPOINT_NAMES, JobCheckpoint
@@ -104,8 +104,8 @@ class RecruteiSource(JobSource):
             return self._coletar_detalhes([])
 
         dias = max(1, int(getattr(self.settings, "recrutei_days_back", 1) or 1))
-        recencia = datetime.now(timezone.utc) - timedelta(days=dias)
-        corte = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        recencia = datetime.now(UTC) - timedelta(days=dias)
+        corte = datetime(2026, 1, 1, tzinfo=UTC)
         limite = max(recencia, corte)
 
         alvos: list[str] = []

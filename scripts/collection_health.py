@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 import os
 from pathlib import Path
@@ -52,7 +52,7 @@ def check(metrics_path: Path, db_path: str | Path | None = None) -> dict:
     collected = datetime.fromisoformat(metrics["collected_at"])
     if collected.tzinfo is None:
         raise ValueError("collected_at deve incluir fuso horario.")
-    before = collected.astimezone(timezone.utc).replace(tzinfo=None).isoformat(sep=" ")
+    before = collected.astimezone(UTC).replace(tzinfo=None).isoformat(sep=" ")
     with closing(connect_sqlite(db_path)) as conn:
         migrate_connection(conn)
         historical_alerts = assess_history(metrics, load_history(conn, before=before))
@@ -110,7 +110,7 @@ def record(metrics_path: Path, db_path: str | Path | None = None) -> None:
     collected = datetime.fromisoformat(metrics["collected_at"])
     if collected.tzinfo is None:
         raise ValueError("collected_at deve incluir fuso horario.")
-    collected = collected.astimezone(timezone.utc).replace(tzinfo=None)
+    collected = collected.astimezone(UTC).replace(tzinfo=None)
     run_key = os.getenv("GITHUB_RUN_ID") or metrics["collected_at"]
     status = "warning" if metrics.get("alerts") else "ok"
 
@@ -165,8 +165,8 @@ def freshness(db_path: str | Path | None = None, *, max_age_hours: float = 24) -
     if row is None:
         return {"state": "no_history", "last_collection": None, "age_hours": None}
 
-    collected = datetime.fromisoformat(row[0]).replace(tzinfo=timezone.utc)
-    age_hours = (datetime.now(timezone.utc) - collected).total_seconds() / 3600
+    collected = datetime.fromisoformat(row[0]).replace(tzinfo=UTC)
+    age_hours = (datetime.now(UTC) - collected).total_seconds() / 3600
     return {
         "state": "current" if age_hours <= max_age_hours else "stale",
         "last_collection": collected.isoformat(),

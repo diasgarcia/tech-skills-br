@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextlib import closing
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 import json
 import sqlite3
 from unittest.mock import MagicMock
@@ -76,7 +76,7 @@ def _insert_run(
         """,
         (
             run_key,
-            collected_at.astimezone(timezone.utc).replace(tzinfo=None).isoformat(sep=" "),
+            collected_at.astimezone(UTC).replace(tzinfo=None).isoformat(sep=" "),
             status,
             int(status == "ok"),
             100,
@@ -246,7 +246,7 @@ def test_linkedin_registra_termos_pendentes_apos_bloqueio_429_e_exporta_em_metri
 def test_planejamento_linkedin_escolhe_janela_dinamica_e_recupera_pos_falha(tmp_path):
     db_path = tmp_path / "vagas.db"
     init_db(db_path=db_path)
-    now = datetime(2026, 12, 3, 17, 16, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 3, 17, 16, tzinfo=UTC)
 
     with closing(sqlite3.connect(db_path)) as conn:
         conn.execute(
@@ -319,7 +319,7 @@ def test_planejamento_linkedin_escolhe_janela_dinamica_e_recupera_pos_falha(tmp_
 def test_planejamento_linkedin_volta_para_24h_apos_anomalia_de_volume(tmp_path):
     db_path = tmp_path / "vagas.db"
     init_db(db_path=db_path)
-    now = datetime(2026, 12, 3, 17, 16, tzinfo=timezone.utc)
+    now = datetime(2026, 12, 3, 17, 16, tzinfo=UTC)
 
     with closing(sqlite3.connect(db_path)) as conn:
         _insert_run(
@@ -348,7 +348,7 @@ def test_cli_state_db_configura_linkedin_incremental(tmp_path):
         _insert_run(
             conn,
             run_key="r1",
-            collected_at=datetime.now(timezone.utc) - timedelta(hours=3),
+            collected_at=datetime.now(UTC) - timedelta(hours=3),
             source_stats=[{"source": "linkedin", "raw_jobs": 50, "errors": []}],
         )
         conn.commit()

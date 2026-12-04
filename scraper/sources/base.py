@@ -6,7 +6,7 @@ import logging
 import re
 from inspect import signature
 from abc import ABC, abstractmethod
-from functools import lru_cache
+from functools import cache
 
 from ..config import Settings
 from ..http_client import PoliteSession
@@ -15,7 +15,7 @@ from ..models import Job, SourceStats, normalize
 logger = logging.getLogger(__name__)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _signal_pattern(signal: str) -> re.Pattern:
     normalized = normalize(signal)
     if not normalized:

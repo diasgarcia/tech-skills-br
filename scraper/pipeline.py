@@ -25,7 +25,7 @@ from .models import (
 from .progress import FONTES_LABELS, _BufferLog, _TabelaParalela
 
 
-from .seniority import SeniorityFilter, canonicalize_seniority, filter_entry_level
+from .seniority import canonicalize_seniority, default_filter, filter_entry_level
 from .skills import attach_skills
 from .sources import DEFAULT_SOURCES, SOURCE_REGISTRY
 
@@ -241,7 +241,7 @@ def run(
     logger.info("Apos filtro de anunciantes: %d vagas (-%d)", len(jobs), dropped_intermediaries)
 
     if settings.only_junior:
-        seniority_filter = SeniorityFilter.from_file(strict=strict_seniority)
+        seniority_filter = default_filter(strict=strict_seniority)
         before_seniority = len(jobs)
         jobs = filter_entry_level(jobs, seniority_filter)
         dropped_seniority = before_seniority - len(jobs)

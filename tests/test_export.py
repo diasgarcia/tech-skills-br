@@ -1,5 +1,5 @@
 import csv
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 
 from api.dates import reference_date_from_csv
 from scraper import export
@@ -62,7 +62,7 @@ def test_export_all_gera_arquivos_tabulares_e_relatorio(tmp_path):
 
 
 def test_exportacao_usa_brasilia_quando_utc_ja_virou_o_dia(tmp_path, monkeypatch):
-    instante = datetime(2026, 10, 7, 0, 35, 30, tzinfo=timezone.utc)
+    instante = datetime(2026, 10, 7, 0, 35, 30, tzinfo=UTC)
 
     class DataFixa(datetime):
         @classmethod

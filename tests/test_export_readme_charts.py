@@ -1,7 +1,7 @@
 """Testes da publicacao dos graficos usados no README."""
 
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from pathlib import Path
 
 import pytest
@@ -73,7 +73,7 @@ def test_cli_grafico_respeita_dia_da_rodada_sem_alterar_banco(tmp_path, csv_vaga
 
 
 def test_grafico_padrao_usa_dia_de_brasilia(monkeypatch, tmp_path):
-    instante = datetime(2026, 10, 7, 0, 35, tzinfo=timezone.utc)
+    instante = datetime(2026, 10, 7, 0, 35, tzinfo=UTC)
     references = []
 
     class DataFixa(datetime):

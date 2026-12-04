@@ -51,6 +51,7 @@ def _parse_enriquecidas(log_path: Path | None):
                 for fonte, n in zip(
                     ("vagas.com", "trampos", "gupy", "geekhunter", "infojobs"),
                     m.groups(),
+                    strict=True,
                 )
             }
         m2 = re.search(

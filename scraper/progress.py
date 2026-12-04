@@ -194,7 +194,7 @@ class _TabelaParalela:
             linhas = [
                 cabecalho,
                 borda,
-                "| " + " | ".join(cel(c, w, _ANSI["ciano"]) for c, w in zip(cabecalhos, larguras)) + " |",
+                "| " + " | ".join(cel(c, w, _ANSI["ciano"]) for c, w in zip(cabecalhos, larguras, strict=True)) + " |",
                 borda,
             ]
 

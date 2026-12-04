@@ -59,7 +59,7 @@ class SeniorityFilter:
         self.inferred_junior = [re.compile(p) for p in rules.get("inferir_junior", [])]
 
     @classmethod
-    def from_file(cls, path: Path | None = None, strict: bool = False) -> "SeniorityFilter":
+    def from_file(cls, path: Path | None = None, strict: bool = False) -> SeniorityFilter:
         path = path or (RULES_DIR / "seniority.yml")
         with open(path, encoding="utf-8") as fh:
             return cls(yaml.safe_load(fh) or {}, strict=strict)

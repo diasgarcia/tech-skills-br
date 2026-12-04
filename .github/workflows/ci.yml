@@ -41,4 +41,4 @@ jobs:
     - name: Executar suite de testes
       run: |
         ruff check .
-        pytest -v
+        pytest -n auto -v

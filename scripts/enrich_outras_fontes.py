@@ -45,7 +45,6 @@ from pathlib import Path
 from threading import Lock
 
 from bs4 import BeautifulSoup
-import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -56,7 +55,7 @@ from scraper.classifier import default_classifier  # noqa: E402
 from scraper.seniority import default_filter  # noqa: E402
 from api.enrichment_state import EnrichmentStatus, record_attempt  # noqa: E402
 from api.migrations import migrate_connection  # noqa: E402
-from scraper.config import RULES_DIR, USER_AGENT  # noqa: E402
+from scraper.config import USER_AGENT  # noqa: E402
 from scraper.consolidation import MIN_DATA_CORTE, canonical_company, consolidate_description  # noqa: E402
 from scraper.enrichment import (  # noqa: E402
     BatchStopped, DetailResult, EnrichmentSummary, StopAwareSession, write_summary,
@@ -69,7 +68,7 @@ from scraper.enrichment_queries import (  # noqa: E402
 )
 from scraper.http_client import PoliteSession  # noqa: E402
 from scraper.models import strip_html  # noqa: E402
-from scraper.skills import SkillExtractor  # noqa: E402
+from scraper.skills import SkillExtractor, default_extractor  # noqa: E402
 
 logger = logging.getLogger("enrich_outras")
 
@@ -478,9 +477,7 @@ def enriquecer(
     if janela_dias < 0:
         raise ValueError("A janela de dias nao pode ser negativa.")
 
-    with open(RULES_DIR / "skills.yml", encoding="utf-8") as fh:
-        rules = yaml.safe_load(fh) or {}
-    extractor = SkillExtractor(rules)
+    extractor = default_extractor()
 
     destino = resolve_sqlite_path(db_path)
     logger.info("Banco selecionado: %s", destino)

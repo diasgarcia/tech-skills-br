@@ -216,7 +216,7 @@ class PoliteSession:
     def close(self) -> None:
         self.session.close()
 
-    def __enter__(self) -> "PoliteSession":
+    def __enter__(self) -> PoliteSession:
         return self
 
     def __exit__(self, *exc_info) -> None:

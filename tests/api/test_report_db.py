@@ -2,7 +2,7 @@
 
 import argparse
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from pathlib import Path
 
 from api.database import connect_sqlite, init_db
@@ -93,7 +93,7 @@ def test_relatorio_exporta_total_diario_nos_dois_arquivos_em_brasilia(tmp_path, 
     class DataFixa(datetime):
         @classmethod
         def now(cls, tz=None):
-            return datetime(2026, 10, 2, 2, 30, tzinfo=timezone.utc).astimezone(tz)
+            return datetime(2026, 10, 2, 2, 30, tzinfo=UTC).astimezone(tz)
 
     monkeypatch.setattr(report_db, "datetime", DataFixa)
     monkeypatch.setattr(report_db, "DEFAULT_OUTPUT_DIR", output_dir)
