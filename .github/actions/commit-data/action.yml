@@ -32,7 +32,6 @@ runs:
         git config --global user.email "github-actions[bot]@users.noreply.github.com"
 
         if [ "$COMMIT_ATIVO" = "1" ]; then
-          # shellcheck disable=SC2086
           git add $ARQUIVOS_STAGE
         fi
 
@@ -42,8 +41,6 @@ runs:
         git commit -F /tmp/commit_msg.txt
         COMMIT_BOT=$(git rev-parse HEAD)
 
-        # Em caso de corrida com outro push, rebaseia e tenta de novo.
-        # Se o rebase conflitar nos arquivos do bot, a versao desta run e a mais nova.
         for tentativa in 1 2 3; do
           if git pull --rebase origin main; then
             if git push; then
@@ -53,9 +50,7 @@ runs:
             git rebase --abort 2>/dev/null || true
             git reset --hard origin/main
             if [ "$COMMIT_ATIVO" = "1" ]; then
-              # shellcheck disable=SC2086
               git checkout "${COMMIT_BOT}" -- $ARQUIVOS_STAGE
-              # shellcheck disable=SC2086
               git add $ARQUIVOS_STAGE
             fi
             git commit -F /tmp/commit_msg.txt

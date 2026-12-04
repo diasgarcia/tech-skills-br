@@ -56,8 +56,6 @@ jobs:
       - name: Baixar banco da release e exportar JSON do site
         id: snapshot
         run: |
-          # O Pages publica somente arquivos estaticos usando o banco da release,
-          # sem participar do fluxo de publicacao de snapshots.
           mkdir -p data
           gh release download latest --pattern 'vagas.db' --dir data --clobber
           echo "snapshot_id=$(sha256sum data/vagas.db | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -75,7 +73,6 @@ jobs:
     name: Publicar site no GitHub Pages
     needs: build
     concurrency:
-      # Substitui somente o deploy anterior, sem cancelar a montagem ou a coleta.
       group: vagas-pages-deploy
       cancel-in-progress: true
     runs-on: ubuntu-latest

@@ -1,9 +1,6 @@
 name: Enriquecimento Manual de Vagas
 
 on:
-  # Roda so quando disparado pelo botao "Run workflow".
-  # Busca descricoes vazias, sinteticas ou truncadas (500 chars)
-  # e re-extrai skills e areas sem aguardar a coleta diaria.
   workflow_dispatch:
     inputs:
       limite_linkedin:
@@ -27,8 +24,8 @@ jobs:
     timeout-minutes: 120
 
     permissions:
-      contents: write  # Permite commitar o relatorio consolidado
-      pages: write     # Necessario para o artefato do Pages
+      contents: write
+      pages: write
       id-token: write
 
     env:
@@ -118,11 +115,9 @@ jobs:
           if-no-files-found: warn
 
   deploy-pages:
-    # O push do bot usa GITHUB_TOKEN e nao dispara o deploy_pages.yml.
     name: Publicar Dashboard no GitHub Pages
     needs: enrich
     concurrency:
-      # Substitui somente o deploy anterior; o snapshot ja foi salvo.
       group: vagas-pages-deploy
       cancel-in-progress: true
     runs-on: ubuntu-latest

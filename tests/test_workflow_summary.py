@@ -49,12 +49,12 @@ def test_resumo_coleta_exibe_funil_e_tabela_por_fonte():
 
     markdown = workflow_summary.render_collect_summary(metrics)
 
-    assert "⚠️ Parcial (falha em: `linkedin`)" in markdown
+    assert "Parcial (falha em: `linkedin`)" in markdown
     assert "| Coletadas nos portais (brutas) | 200 | — | 100,0% |" in markdown
     assert "| Após filtro de senioridade | 95 | -100 | 47,5% |" in markdown
     assert "| **Elegíveis (tech, júnior/estágio/trainee)** | **2** | **-73** | **1,0%** |" in markdown
-    assert "| `gupy` | ✅ OK | 120 | 1 | 10 |" in markdown
-    assert "| `linkedin` | ⚠️ Erro | 0 | 0 | 3 |" in markdown
+    assert "| `gupy` | OK | 120 | 1 | 10 |" in markdown
+    assert "| `linkedin` | ERRO | 0 | 0 | 3 |" in markdown
     assert "2 termo(s) pendente(s)" in markdown
 
 
@@ -105,10 +105,10 @@ def test_resumo_consolidacao_exibe_fluxo_enriquecimento_e_entregas(tmp_path):
     assert "| Coletadas nos portais (brutas) | 200 |" in content
     assert "| **Novas vagas inseridas no banco** | **15** |" in content
     assert "| Vagas já existentes atualizadas | 42 |" in content
-    assert "⚠️ Atrasado (26,5h sem coleta completa)" in content
+    assert "Atrasado (26,5h sem coleta completa)" in content
     assert "| `linkedin` | 8 | 7 | **5** | 1 | 0 | 2 |" in content
     assert "`http_429` (1)" in content
-    assert "| Kaggle Dataset | ❌ Falhou |" in content
+    assert "| Kaggle Dataset | Falhou |" in content
     assert "Publicar Snapshot no Kaggle e Hugging Face" in content
 
 

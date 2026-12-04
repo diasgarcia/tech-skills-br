@@ -31,10 +31,10 @@ ORDEM_FONTES = (
 )
 
 OUTCOME_LABELS = {
-    "success": "✅ Concluído",
-    "failure": "❌ Falhou",
-    "skipped": "⏭️ Pulado",
-    "cancelled": "🚫 Cancelado",
+    "success": "Concluído",
+    "failure": "Falhou",
+    "skipped": "Pulado",
+    "cancelled": "Cancelado",
     "": "—",
 }
 
@@ -158,11 +158,11 @@ def _render_sources_table(metrics: dict) -> list[str]:
         source = row["source"]
         has_err = bool(row.get("errors")) or source in failed
         if source in alert_sources:
-            status = "🔴 Anomalia"
+            status = "ANOMALIA"
         elif has_err:
-            status = "⚠️ Erro"
+            status = "ERRO"
         else:
-            status = "✅ OK"
+            status = "OK"
         eligible_val = row.get("eligible_jobs")
         notes = _format_source_notes(row)
         if source in alert_sources and not row.get("errors"):
@@ -179,10 +179,10 @@ def _render_alerts_section(alerts: list[dict]) -> list[str]:
         return []
     lines = ["### Alertas de qualidade", ""]
     for alert in alerts:
-        icon = "🔴" if alert.get("severity") == "high" else "⚠️"
+        level = "ALTA" if alert.get("severity") == "high" else "AVISO"
         rule = alert.get("rule", "alerta")
         msg = _md_cell(alert.get("message", ""))
-        lines.append(f"- {icon} **`{rule}`**: {msg}")
+        lines.append(f"- **[{level}] `{rule}`**: {msg}")
     return lines
 
 
@@ -219,9 +219,9 @@ def _render_enrichment_table(
 def render_collect_summary(metrics: dict) -> str:
     failed = metrics.get("failed_sources") or []
     if failed:
-        status = f"⚠️ Parcial (falha em: {', '.join(f'`{s}`' for s in failed)})"
+        status = f"Parcial (falha em: {', '.join(f'`{s}`' for s in failed)})"
     else:
-        status = "✅ Completa"
+        status = "Completa"
     lines = [
         f"## Coleta de Vagas — {status}",
         "",
@@ -244,11 +244,11 @@ def _format_freshness(freshness_data: dict | None) -> str:
     age = freshness_data.get("age_hours")
     if state == "current":
         age_txt = f" ({age:.1f}h atrás)".replace(".", ",") if isinstance(age, (int, float)) else ""
-        return f"✅ Atualizado{age_txt}"
+        return f"Atualizado{age_txt}"
     if state == "stale":
         age_txt = f" ({age:.1f}h sem coleta completa)".replace(".", ",") if isinstance(age, (int, float)) else ""
-        return f"⚠️ Atrasado{age_txt}"
-    return "ℹ️ Sem histórico completo"
+        return f"Atrasado{age_txt}"
+    return "Sem histórico completo"
 
 
 def render_consolidation_summary(
@@ -268,13 +268,13 @@ def render_consolidation_summary(
     any_delivery_failed = any(outcome == "failure" for _, outcome, _ in deliveries)
 
     if any_delivery_failed and failed_sources:
-        header = f"⚠️ Consolidação concluída com alertas (fontes: {', '.join(failed_sources)} + falha em entrega)"
+        header = f"Consolidação concluída com alertas (fontes: {', '.join(failed_sources)} + falha em entrega)"
     elif failed_sources:
-        header = f"⚠️ Consolidação concluída — coleta parcial (falha em: {', '.join(failed_sources)})"
+        header = f"Consolidação concluída — coleta parcial (falha em: {', '.join(failed_sources)})"
     elif any_delivery_failed:
-        header = "⚠️ Consolidação concluída — uma ou mais entregas falharam"
+        header = "Consolidação concluída — uma ou mais entregas falharam"
     else:
-        header = "✅ Consolidação e publicação concluídas"
+        header = "Consolidação e publicação concluídas"
 
     rodada_label = f"cron #{rodada}" if execucao == "cron" else "manual"
     dia_label = f"{dia:%d/%m/%Y} (Brasília)" if dia else "—"
@@ -333,16 +333,16 @@ def render_consolidation_summary(
     if alerts or any_delivery_failed:
         lines.extend(["", "### Alertas e próximos passos", ""])
         for alert in alerts:
-            icon = "🔴" if alert.get("severity") == "high" else "⚠️"
-            lines.append(f"- {icon} **`{alert.get('rule', 'alerta')}`**: {_md_cell(alert.get('message', ''))}")
+            level = "ALTA" if alert.get("severity") == "high" else "AVISO"
+            lines.append(f"- **[{level}] `{alert.get('rule', 'alerta')}`**: {_md_cell(alert.get('message', ''))}")
         if failed_sources:
             lines.append(
-                "- ℹ️ As vagas anteriores das fontes com falha foram preservadas e o job final "
+                "- As vagas anteriores das fontes com falha foram preservadas e o job final "
                 "`report-source-errors` encerrará a run em vermelho apenas para visibilidade."
             )
         if any_delivery_failed:
             lines.append(
-                "- 🔁 A release `latest` foi preservada. Para reenviar réplicas sem coletar de novo, "
+                "- A release `latest` foi preservada. Para reenviar réplicas sem coletar de novo, "
                 "execute o workflow **Publicar Snapshot no Kaggle e Hugging Face**."
             )
 
@@ -388,7 +388,7 @@ def render_enrichment_summary(
 def render_source_errors_summary(failed_sources: list[str]) -> str:
     sources_md = ", ".join(f"`{src}`" for src in failed_sources) if failed_sources else "não informadas"
     return (
-        "## ⚠️ Rodada parcial sinalizada após as publicações\n\n"
+        "## Rodada parcial sinalizada após as publicações\n\n"
         f"- **Fontes com falha ou anomalia:** {sources_md}\n"
         "- **Dados salvos:** todas as fontes saudáveis foram importadas, enriquecidas e publicadas normalmente.\n"
         "- **Preservação:** as vagas anteriores das fontes com falha continuam intactas na base.\n"
@@ -464,7 +464,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "collect":
         metrics = _load_json_optional(args.metrics)
         if not metrics:
-            _write_summary("## Coleta de Vagas\n\n⚠️ `collection_metrics.json` não foi gerado.\n", args.output)
+            _write_summary("## Coleta de Vagas\n\n`collection_metrics.json` não foi gerado.\n", args.output)
             return 0
         _write_summary(render_collect_summary(metrics), args.output)
         return 0
