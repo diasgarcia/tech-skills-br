@@ -16,7 +16,7 @@ def test_settings_defaults_do_projeto():
     assert s.enrich_linkedin is True
     assert s.parallel_sources is True
     assert s.source_delays == DELAYS_PADRAO
-    assert s.source_delays["linkedin"] == 1.0
+    assert s.source_delays["linkedin"] == 6.0
     assert s.source_delays["infojobs"] == 2.0
     assert s.source_delays["vagas"] == 2.0
     assert s.source_delays["solides"] == 2.0

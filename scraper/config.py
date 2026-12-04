@@ -196,12 +196,12 @@ def workplace_override(source: str, external_id: str) -> str:
     )
 
 
-# Matriz de delays da rodada padrao, medida em 05/09 (wiki "Limites e
-# Bloqueios"). LinkedIn 1.0s (ponto doce; 0.5s sofre backpressure da
-# API), InfoJobs 2.0s (bloqueio suave), Vagas.com 2.0s (Cloudflare),
-# Solides 2.0s e as demais 1.0s (sem limite observado).
+# Matriz de delays da rodada padrao (wiki "Limites e Bloqueios").
+# LinkedIn 6.0s (evita HTTP 429 por rajada no endpoint jobs-guest;
+# medido em 04/12), InfoJobs 2.0s (bloqueio suave), Vagas.com 2.0s
+# (Cloudflare), Solides 2.0s e as demais 1.0s-1.5s.
 DELAYS_PADRAO: dict[str, float] = {
-    "linkedin": 1.0,
+    "linkedin": 6.0,
     "infojobs": 2.0,
     "vagas": 2.0,
     "solides": 2.0,
@@ -237,11 +237,10 @@ class Settings:
     user_agent: str = USER_AGENT
 
     # Delay por fonte: sobrescreve o delay padrao para a fonte indicada.
-    # A matriz e o padrao da rodada (medido em 05/09, ver a wiki
-    # "Limites e Bloqueios"): LinkedIn 1.0s (ponto doce; 0.5s sofre
-    # backpressure), InfoJobs e Vagas.com 2.0s (bloqueio suave e
-    # Cloudflare), Solides 2.0s e as demais 1.0s. Os flags da CLI
-    # sobrescrevem por cima quando usados.
+    # A matriz e o padrao da rodada (ver a wiki "Limites e Bloqueios"):
+    # LinkedIn 6.0s (evita HTTP 429 por rajada), InfoJobs e Vagas.com 2.0s
+    # (bloqueio suave e Cloudflare), Solides 2.0s e as demais 1.0s-1.5s.
+    # Os flags da CLI sobrescrevem por cima quando usados.
     source_delays: dict[str, float] = field(
         default_factory=lambda: dict(DELAYS_PADRAO)
     )
