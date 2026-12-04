@@ -23,6 +23,8 @@ from scraper.linkedin_state import (
     WINDOW_8H_SECONDS,
     WINDOW_12H_SECONDS,
     WINDOW_24H_SECONDS,
+    WINDOW_48H_SECONDS,
+    WINDOW_72H_SECONDS,
     linkedin_collection_profile,
     plan_linkedin_collection,
 )
@@ -364,3 +366,72 @@ def test_cli_state_db_configura_linkedin_incremental(tmp_path):
     settings_gupy = main._settings_from_args(args_gupy, {})
     assert settings_gupy.linkedin_window_seconds == WINDOW_24H_SECONDS
     assert settings_gupy.linkedin_known_ids == frozenset()
+
+
+def test_planejamento_linkedin_amplia_para_48h_e_72h_apos_multiplas_falhas(tmp_path):
+    db_path = tmp_path / "vagas.db"
+    init_db(db_path=db_path)
+    now = datetime(2026, 12, 5, 12, 16, tzinfo=UTC)
+
+    # Ultima rodada saudavel ha 38h (ex.: todas as 3 rodadas do dia seguinte falharam com 429).
+    with closing(sqlite3.connect(db_path)) as conn:
+        _insert_run(
+            conn,
+            run_key="r-ok-anterior",
+            collected_at=now - timedelta(hours=38),
+            source_stats=[{"source": "linkedin", "raw_jobs": 210, "errors": []}],
+        )
+        for idx, hours_ago in enumerate((24, 19, 14), start=1):
+            _insert_run(
+                conn,
+                run_key=f"r-fail-{idx}",
+                collected_at=now - timedelta(hours=hours_ago),
+                status="warning",
+                source_stats=[{
+                    "source": "linkedin",
+                    "raw_jobs": 0,
+                    "errors": ["linkedin: coleta interrompida por bloqueio HTTP 429."],
+                    "unfetched_terms": ["python junior", "dados junior"],
+                }],
+            )
+        conn.commit()
+
+    plan_48h = plan_linkedin_collection(db_path, now=now)
+    assert plan_48h.window_seconds == WINDOW_48H_SECONDS
+    assert plan_48h.collection_profile == "last-48h-v5"
+    assert plan_48h.priority_terms == ("python junior", "dados junior")
+    assert plan_48h.reason.startswith("recuperacao_48h")
+
+    # Se passar de 46h (ex.: 2+ dias sem coleta saudavel), sobe ate o teto de 72h.
+    plan_72h = plan_linkedin_collection(db_path, now=now + timedelta(hours=20))
+    assert plan_72h.window_seconds == WINDOW_72H_SECONDS
+    assert plan_72h.collection_profile == "last-72h-v5"
+    assert plan_72h.priority_terms == ("python junior", "dados junior")
+    assert plan_72h.reason.startswith("recuperacao_72h")
+
+    # Mesmo muito tempo depois (ex.: 1 semana), respeita o teto de 72h.
+    plan_cap = plan_linkedin_collection(db_path, now=now + timedelta(days=7))
+    assert plan_cap.window_seconds == WINDOW_72H_SECONDS
+    assert plan_cap.collection_profile == "last-72h-v5"
+
+
+def test_planejamento_linkedin_amplia_apos_pausa_sem_execucoes(tmp_path):
+    db_path = tmp_path / "vagas.db"
+    init_db(db_path=db_path)
+    now = datetime(2026, 12, 5, 12, 16, tzinfo=UTC)
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        _insert_run(
+            conn,
+            run_key="r-ok",
+            collected_at=now - timedelta(hours=30),
+            source_stats=[{"source": "linkedin", "raw_jobs": 150, "errors": []}],
+        )
+        conn.commit()
+
+    plan_48h = plan_linkedin_collection(db_path, now=now)
+    assert plan_48h.window_seconds == WINDOW_48H_SECONDS
+    assert plan_48h.priority_terms == ()
+
+    plan_72h = plan_linkedin_collection(db_path, now=now + timedelta(hours=24))
+    assert plan_72h.window_seconds == WINDOW_72H_SECONDS
