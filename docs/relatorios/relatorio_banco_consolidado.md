@@ -1,9 +1,9 @@
-# Relatório Consolidado da Base de Vagas (13667 vagas)
+# Relatório Consolidado da Base de Vagas (13670 vagas)
 
-- **Data de geração:** 04/12/2026 19:28 (Brasília)
+- **Data de geração:** 04/12/2026 20:52 (Brasília)
 - **Período coberto:** 01/01/2026 até 04/12/2026
-- **Total de vagas consolidadas:** 13667
-- **Vagas novas no dia (04/12/2026, Brasília):** 51
+- **Total de vagas consolidadas:** 13670
+- **Vagas novas no dia (04/12/2026, Brasília):** 54
 
 Os resultados descrevem os anúncios coletados. As menções identificadas não representam toda a demanda do mercado nem o número de contratações.
 
@@ -12,7 +12,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | Posição | Área | Vagas | % | Gráfico |
 |---|---|---|---|---|
 | 1 | Suporte Técnico | 4251 | 31.1% | ######.............. |
-| 2 | Engenharia de Software | 1890 | 13.8% | ###................. |
+| 2 | Engenharia de Software | 1891 | 13.8% | ###................. |
 | 3 | Infraestrutura / Redes | 1221 | 8.9% | ##.................. |
 | 4 | Service Desk / Help Desk | 942 | 6.9% | #................... |
 | 5 | Data | 858 | 6.3% | #................... |
@@ -20,9 +20,9 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | 7 | Backend | 707 | 5.2% | #................... |
 | 8 | Field Service / Hardware | 477 | 3.5% | #................... |
 | 9 | Segurança | 402 | 2.9% | #................... |
-| 10 | Sistemas / ERP | 386 | 2.8% | #................... |
+| 10 | Sistemas / ERP | 387 | 2.8% | #................... |
 | 11 | QA | 370 | 2.7% | #................... |
-| 12 | Hardware / Eletrônica | 345 | 2.5% | .................... |
+| 12 | Hardware / Eletrônica | 346 | 2.5% | .................... |
 | 13 | Fullstack | 306 | 2.2% | .................... |
 | 14 | Frontend | 213 | 1.6% | .................... |
 | 15 | DevOps | 197 | 1.4% | .................... |
@@ -34,10 +34,10 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Região | Vagas | % | Gráfico |
 |---|---|---|---|
-| Sudeste | 7409 | 54.2% | ###########......... |
-| Sul | 2640 | 19.3% | ####................ |
+| Sudeste | 7410 | 54.2% | ###########......... |
+| Sul | 2641 | 19.3% | ####................ |
 | Nordeste | 1128 | 8.3% | ##.................. |
-| Centro-Oeste | 819 | 6.0% | #................... |
+| Centro-Oeste | 820 | 6.0% | #................... |
 | Nacional | 725 | 5.3% | #................... |
 | Remoto Nacional | 548 | 4.0% | #................... |
 | Norte | 336 | 2.5% | .................... |
@@ -47,7 +47,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Posição | Polo | Vagas | % | Gráfico |
 |---|---|---|---|---|
-| 1 | São Paulo | 3578 | 26.2% | #####............... |
+| 1 | São Paulo | 3579 | 26.2% | #####............... |
 | 2 | Belo Horizonte | 901 | 6.6% | #................... |
 | 3 | Rio de Janeiro | 737 | 5.4% | #................... |
 | 4 | Nacional | 725 | 5.3% | #................... |
@@ -62,7 +62,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Modalidade | Vagas | % | Gráfico |
 |---|---|---|---|
-| Presencial | 5698 | 41.7% | ########............ |
+| Presencial | 5701 | 41.7% | ########............ |
 | Não informado | 5102 | 37.3% | #######............. |
 | Híbrido | 1544 | 11.3% | ##.................. |
 | Remoto | 1323 | 9.7% | ##.................. |
@@ -71,8 +71,8 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Senioridade | Vagas | % |
 |---|---|---|
-| Júnior | 9769 | 71.5% |
-| Estágio | 3539 | 25.9% |
+| Júnior | 9771 | 71.5% |
+| Estágio | 3540 | 25.9% |
 | Aprendiz | 198 | 1.4% |
 | Trainee | 161 | 1.2% |
 
@@ -82,11 +82,11 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 |---|---|---|
 | linkedin | 8463 | 61.9% |
 | infojobs | 1393 | 10.2% |
-| solides | 1366 | 10.0% |
+| solides | 1367 | 10.0% |
 | gupy | 1017 | 7.4% |
-| jobbol | 487 | 3.6% |
+| jobbol | 488 | 3.6% |
+| vagas | 279 | 2.0% |
 | recrutei | 278 | 2.0% |
-| vagas | 278 | 2.0% |
 | abler | 250 | 1.8% |
 | geekhunter | 126 | 0.9% |
 | trampos | 9 | 0.1% |
@@ -102,12 +102,12 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | 5 | Windows | 2448 |
 | 6 | Gestão de Chamados | 2428 |
 | 7 | SQL | 2350 |
-| 8 | Pacote Office | 2326 |
+| 8 | Pacote Office | 2327 |
 | 9 | Sistemas Operacionais | 2278 |
 | 10 | Git | 1783 |
 | 11 | Python | 1730 |
-| 12 | Excel | 1684 |
-| 13 | Inteligência Artificial | 1675 |
+| 12 | Excel | 1685 |
+| 13 | Inteligência Artificial | 1677 |
 | 14 | Segurança da Informação | 1549 |
 | 15 | JavaScript | 1305 |
 | 16 | Linux | 1294 |
@@ -121,7 +121,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | Empresa | Vagas |
 |---|---|
 | BairesDev | 299 |
-| Confidencial | 283 |
+| Confidencial | 284 |
 | Rede Cidadã | 114 |
 | Digisystem | 110 |
 | Randstad | 99 |
