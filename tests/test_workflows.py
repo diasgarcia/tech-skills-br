@@ -9,6 +9,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 WORKFLOW_DIR = ROOT / ".github" / "workflows"
+ACTIONS_DIR = ROOT / ".github" / "actions"
 PAGES_JOBS = [
     ("daily_scraper.yml", "scrape-and-update", "deploy-pages", "consolidation"),
     ("enrich_manual.yml", "enrich", "deploy-pages", "snapshot"),
@@ -21,6 +22,10 @@ def test_workflows_sao_yaml_validos():
         payload = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert isinstance(payload, dict), path.name
         assert payload.get("jobs"), path.name
+    for path in ACTIONS_DIR.glob("*/action.yml"):
+        payload = yaml.safe_load(path.read_text(encoding="utf-8"))
+        assert isinstance(payload, dict), path
+        assert payload.get("runs", {}).get("using") == "composite", path
 
 
 def test_workflows_usam_actions_compativeis_com_node_24():
@@ -132,14 +137,20 @@ def test_pages_confere_snapshot_antes_de_publicar(workflow, producer_id, deploy_
     producer = payload["jobs"][producer_id]
     deploy = payload["jobs"][deploy_id]
     capture = next(step for step in producer["steps"] if step.get("id") == step_id)
+    checkout = deploy["steps"][0]
     guard = next(step for step in deploy["steps"] if step.get("id") == "snapshot")
     publication = next(step for step in deploy["steps"] if step.get("id") == "deployment")
+    action = yaml.safe_load((ACTIONS_DIR / "check-pages-snapshot" / "action.yml").read_text(encoding="utf-8"))
+    action_step = action["runs"]["steps"][0]
 
     assert 'echo "snapshot_id=' in capture["run"]
-    assert guard["env"]["SNAPSHOT_ESPERADO"] == f"${{{{ needs.{producer_id}.outputs.snapshot_id }}}}"
-    assert '--repo "$GITHUB_REPOSITORY" --pattern snapshot.json' in guard["run"]
-    assert "jq -er" in guard["run"]
-    assert "^[0-9a-f]{64}$" in guard["run"]
+    assert checkout["uses"] == "actions/checkout@v7"
+    assert checkout["with"]["sparse-checkout"] == ".github/actions"
+    assert guard["uses"] == "./.github/actions/check-pages-snapshot"
+    assert guard["with"]["snapshot_esperado"] == f"${{{{ needs.{producer_id}.outputs.snapshot_id }}}}"
+    assert '--repo "$GITHUB_REPOSITORY" --pattern snapshot.json' in action_step["run"]
+    assert "jq -er" in action_step["run"]
+    assert "^[0-9a-f]{64}$" in action_step["run"]
     assert publication["if"] == "steps.snapshot.outputs.atual == 'true'"
     assert publication["uses"] == "actions/deploy-pages@v5"
     assert "continue-on-error" not in guard
@@ -171,8 +182,8 @@ def test_verificacao_pages_nao_mascara_falhas(tmp_path, expected, current, gh_st
     bash = str(git_bash) if os.name == "nt" and git_bash.exists() else shutil.which("bash")
     if bash is None:
         pytest.skip("Bash indisponivel para validar o passo do runner Linux.")
-    payload = yaml.safe_load((WORKFLOW_DIR / "deploy_pages.yml").read_text(encoding="utf-8"))
-    guard = next(step for step in payload["jobs"]["deploy"]["steps"] if step.get("id") == "snapshot")
+    action = yaml.safe_load((ACTIONS_DIR / "check-pages-snapshot" / "action.yml").read_text(encoding="utf-8"))
+    guard = action["runs"]["steps"][0]
     output_path = tmp_path / "output"
     env = {
         **os.environ,
@@ -208,8 +219,11 @@ def test_coleta_diaria_separa_coleta_e_enriquecimento_em_runners_distintos():
 
     collect_step = next(step for step in collect["steps"] if step.get("id") == "collect")
     assert "--state-db data/vagas.db" in collect_step["run"]
+    assert "jq -er" in collect_step["run"]
+    assert "output/collection_metrics.json" in collect_step["run"]
     assert any(step.get("uses") == "actions/upload-artifact@v7" for step in collect["steps"])
     assert any(step.get("uses") == "actions/download-artifact@v8" for step in consolidation_job["steps"])
+    assert any(step.get("uses") == "./.github/actions/commit-data" for step in consolidation_job["steps"])
 
     consolidation_step = next(
         step for step in consolidation_job["steps"] if step.get("id") == "consolidation"
@@ -221,7 +235,9 @@ def test_enriquecimento_manual_expoe_limite_e_delay_opcionais():
     payload = yaml.safe_load((WORKFLOW_DIR / "enrich_manual.yml").read_text(encoding="utf-8"))
     triggers = payload.get("on") or payload.get(True)
     inputs = triggers["workflow_dispatch"]["inputs"]
+    enrich_steps = payload["jobs"]["enrich"]["steps"]
 
     assert "limite_linkedin" in inputs
     assert "delay_linkedin" in inputs
     assert inputs["delay_linkedin"]["default"] == "2.0"
+    assert any(step.get("uses") == "./.github/actions/commit-data" for step in enrich_steps)

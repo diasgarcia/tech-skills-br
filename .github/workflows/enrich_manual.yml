@@ -95,35 +95,18 @@ jobs:
       env:
         PYTHONPATH: .
 
-    - name: 8. Comitar e enviar o relatorio atualizado para o GitHub
+    - name: 8. Preparar titulo do commit
+      id: commit_title
       run: |
-        git config --global user.name "github-actions[bot]"
-        git config --global user.email "github-actions[bot]@users.noreply.github.com"
-
-        git add docs/relatorios/*.md
-        git diff --staged --quiet && exit 0
-
         DATA_HOJE=$(TZ=America/Sao_Paulo date +'%d/%m/%Y')
-        { echo "chore(data): enriquecimento manual de vagas [${DATA_HOJE}]"; echo; cat /tmp/corpo_commit.txt; } > /tmp/commit_msg.txt
-        git commit -F /tmp/commit_msg.txt
-        COMMIT_BOT=$(git rev-parse HEAD)
+        echo "titulo=chore(data): enriquecimento manual de vagas [${DATA_HOJE}]" >> "$GITHUB_OUTPUT"
 
-        # Em caso de corrida com outro push, rebaseia e tenta de novo.
-        for tentativa in 1 2 3; do
-          if git pull --rebase origin main; then
-            if git push; then
-              exit 0
-            fi
-          else
-            git rebase --abort 2>/dev/null || true
-            git reset --hard origin/main
-            git checkout "${COMMIT_BOT}" -- docs/relatorios/*.md
-            git add docs/relatorios/*.md
-            git commit -F /tmp/commit_msg.txt
-          fi
-          sleep 10
-        done
-        exit 1
+    - name: 8b. Comitar e enviar o relatorio atualizado para o GitHub
+      uses: ./.github/actions/commit-data
+      with:
+        titulo: ${{ steps.commit_title.outputs.titulo }}
+        arquivo_corpo: /tmp/corpo_commit.txt
+        arquivos: docs/relatorios/*.md
 
     - name: 9. Montar artefato do GitHub Pages
       run: |
@@ -163,25 +146,17 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Baixar action de verificacao de snapshot
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions
       - name: Conferir se o snapshot ainda e atual
         id: snapshot
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SNAPSHOT_ESPERADO: ${{ needs.enrich.outputs.snapshot_id }}
-        run: |
-          if [[ ! "$SNAPSHOT_ESPERADO" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "::error::O artefato nao informou um snapshot valido."
-            exit 1
-          fi
-          gh release download latest --repo "$GITHUB_REPOSITORY" --pattern snapshot.json --dir "$RUNNER_TEMP/pages-snapshot"
-          SNAPSHOT_ATUAL=$(jq -er '.snapshot_id | select(type == "string" and test("^[0-9a-f]{64}$"))' "$RUNNER_TEMP/pages-snapshot/snapshot.json")
-          if [ "$SNAPSHOT_ESPERADO" = "$SNAPSHOT_ATUAL" ]; then
-            echo "atual=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "atual=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Deploy antigo ignorado::A release mudou desde a montagem deste artefato. O snapshot antigo nao sera publicado."
-            echo "## Pages: artefato antigo ignorado; a release ja recebeu outro snapshot." >> "$GITHUB_STEP_SUMMARY"
-          fi
+        uses: ./.github/actions/check-pages-snapshot
+        with:
+          snapshot_esperado: ${{ needs.enrich.outputs.snapshot_id }}
+          github_token: ${{ github.token }}
       - name: Deploy no GitHub Pages
         id: deployment
         if: steps.snapshot.outputs.atual == 'true'
