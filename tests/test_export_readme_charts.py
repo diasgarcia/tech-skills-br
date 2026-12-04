@@ -180,7 +180,8 @@ def test_enriquecimento_manual_atualiza_relatorio_e_graficos():
 
     assert "python scripts/report_db.py" in content
     assert "python scripts/export_readme_charts.py --output-dir _site/assets" in content
-    assert "git add docs/relatorios/*.md" in content
+    assert "uses: ./.github/actions/commit-data" in content
+    assert "arquivos: docs/relatorios/*.md" in content
 
 
 def test_readme_referencia_os_assets_estaveis():
