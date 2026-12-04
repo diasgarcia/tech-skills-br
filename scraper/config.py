@@ -230,6 +230,10 @@ class Settings:
     timeout_seconds: float = 30.0
     max_retries: int = 3
     backoff_factor: float = 1.5
+    # Cooldown isolado por fonte ao receber HTTP 429: espera 5 minutos ate
+    # 2 vezes por sessao; na terceira ocorrencia encerra apenas aquela fonte.
+    rate_limit_cooldown_seconds: float = 300.0
+    max_rate_limit_pauses: int = 2
     user_agent: str = USER_AGENT
 
     # Delay por fonte: sobrescreve o delay padrao para a fonte indicada.
@@ -291,12 +295,14 @@ class Settings:
             raise ValueError("linkedin_known_pages_stop nao pode ser negativo.")
         if self.page_size > 100:
             raise ValueError("page_size deve ser no maximo 100.")
-        for name in ("delay_seconds", "timeout_seconds", "backoff_factor"):
+        for name in ("delay_seconds", "timeout_seconds", "backoff_factor", "rate_limit_cooldown_seconds"):
             value = getattr(self, name)
             if not math.isfinite(value) or value < 0 or (name == "timeout_seconds" and value == 0):
                 raise ValueError(f"{name} possui valor invalido.")
         if self.max_retries < 0:
             raise ValueError("max_retries nao pode ser negativo.")
+        if self.max_rate_limit_pauses < 0:
+            raise ValueError("max_rate_limit_pauses nao pode ser negativo.")
         if any(not math.isfinite(delay) or delay < 0 for delay in self.source_delays.values()):
             raise ValueError("O atraso por fonte deve ser um numero finito nao negativo.")
 

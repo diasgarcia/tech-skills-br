@@ -147,6 +147,64 @@ def test_collect_paralelo_equivale_ao_sequencial(monkeypatch):
     assert sorted(delays_vistos) == [0.5, 1.0]
 
 
+def test_cooldown_429_de_uma_fonte_nao_interrompe_as_demais_em_paralelo(monkeypatch):
+    from scraper.sources.base import JobSource as Base
+
+    kwargs_vistos = []
+
+    class JobbolLimitada(Base):
+        name = "jobbol"
+        label = "Jobbol"
+
+        def fetch_term(self, term):
+            self.session.rate_limited = True
+            self.session.last_status_code = 429
+            return [_vaga(source="jobbol", external_id="j1")]
+
+    class GupyNormal(Base):
+        name = "gupy"
+        label = "Gupy"
+
+        def fetch_term(self, term):
+            return [_vaga(source="gupy", external_id="g1")]
+
+    class FakePolite:
+        def __init__(self, **kw):
+            kwargs_vistos.append(kw)
+            self.request_count = 1
+            self.last_status_code = 200
+            self.rate_limited = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(pipeline, "PoliteSession", FakePolite)
+    monkeypatch.setattr(
+        pipeline,
+        "SOURCE_REGISTRY",
+        {"jobbol": JobbolLimitada, "gupy": GupyNormal},
+    )
+    settings = Settings(
+        sources=["jobbol", "gupy"],
+        search_terms=["desenvolvedor junior"],
+        parallel_sources=True,
+    )
+
+    jobs, stats, _ = pipeline.collect(settings)
+
+    assert [(j.source, j.external_id) for j in jobs] == [("jobbol", "j1"), ("gupy", "g1")]
+    assert stats[0].errors == [
+        "jobbol/desenvolvedor junior: HTTP 429 durante a coleta.",
+        "jobbol: coleta interrompida por bloqueio HTTP 429.",
+    ]
+    assert stats[1].errors == []
+    assert all(kw["rate_limit_cooldown_seconds"] == 300.0 for kw in kwargs_vistos)
+    assert all(kw["max_rate_limit_pauses"] == 2 for kw in kwargs_vistos)
+
+
 @pytest.mark.parametrize("parallel", [False, True])
 def test_falha_de_fonte_preserva_diagnostico_e_contagem_sem_parar_as_demais(monkeypatch, parallel):
     from scraper.sources.base import JobSource

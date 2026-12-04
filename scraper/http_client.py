@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import random
 import time
 
@@ -32,17 +33,26 @@ class PoliteSession:
         max_retries: int = 3,
         backoff_factor: float = 1.5,
         impersonate: str | None = None,
+        rate_limit_cooldown_seconds: float = 0.0,
+        max_rate_limit_pauses: int = 0,
     ) -> None:
+        if not math.isfinite(rate_limit_cooldown_seconds) or rate_limit_cooldown_seconds < 0:
+            raise ValueError("rate_limit_cooldown_seconds possui valor invalido.")
+        if max_rate_limit_pauses < 0:
+            raise ValueError("max_rate_limit_pauses nao pode ser negativo.")
         self.delay_seconds = delay_seconds
         self.timeout_seconds = timeout_seconds
         self.max_retries = max_retries
         self.backoff_factor = backoff_factor
+        self.rate_limit_cooldown_seconds = rate_limit_cooldown_seconds
+        self.max_rate_limit_pauses = max_rate_limit_pauses
         self._last_request_at = 0.0
         self.request_count = 0
         self.attempt_count = 0
         self.last_status_code: int | None = None
         self.rate_limited = False
         self._consecutive_429 = 0
+        self._rate_limit_pauses_used = 0
         self._network_errors = (requests.RequestException,)
 
         cabecalhos = {
@@ -110,6 +120,7 @@ class PoliteSession:
                     return None
             else:
                 self.last_status_code = response.status_code
+                cooldown_wait = 0.0
                 if response.status_code == 429:
                     self._consecutive_429 += 1
                     header = response.headers.get("Retry-After")
@@ -118,12 +129,34 @@ class PoliteSession:
                             retry_after = Retry().parse_retry_after(header)
                         except InvalidHeader:
                             logger.warning("Retry-After invalido em %s: %r", url, header)
-                    self.rate_limited = self._consecutive_429 >= 2 or retry_after > MAX_RETRY_AFTER_SECONDS
-                    if self.rate_limited:
+                    max_retry_after = max(MAX_RETRY_AFTER_SECONDS, self.rate_limit_cooldown_seconds)
+                    if retry_after > max_retry_after:
+                        self.rate_limited = True
                         logger.warning(
-                            "HTTP 429 em %s: sessao interrompida (%d respostas seguidas, Retry-After=%ss).",
-                            url, self._consecutive_429, retry_after,
+                            "HTTP 429 em %s: sessao interrompida (Retry-After=%ss acima do limite de %.0fs).",
+                            url, retry_after, max_retry_after,
                         )
+                    elif self.max_rate_limit_pauses > 0 and retry_limit > 0:
+                        if self._rate_limit_pauses_used < self.max_rate_limit_pauses and attempt < retry_limit:
+                            self._rate_limit_pauses_used += 1
+                            cooldown_wait = max(self.rate_limit_cooldown_seconds, retry_after)
+                            logger.warning(
+                                "HTTP 429 em %s: pausa %d/%d de %.0fs antes de tentar novamente.",
+                                url, self._rate_limit_pauses_used, self.max_rate_limit_pauses, cooldown_wait,
+                            )
+                        else:
+                            self.rate_limited = True
+                            logger.warning(
+                                "HTTP 429 em %s: sessao interrompida apos %d pausa(s) de cooldown.",
+                                url, self._rate_limit_pauses_used,
+                            )
+                    else:
+                        self.rate_limited = self._consecutive_429 >= 2
+                        if self.rate_limited:
+                            logger.warning(
+                                "HTTP 429 em %s: sessao interrompida (%d respostas seguidas, Retry-After=%ss).",
+                                url, self._consecutive_429, retry_after,
+                            )
                 else:
                     self._consecutive_429 = 0
                 if response.status_code < 400:
@@ -136,7 +169,15 @@ class PoliteSession:
                         kwargs.get("params"), response.text[:200],
                     )
                     return None
-            backoff = max(self.backoff_factor * (2**attempt), retry_after)
+                backoff = (
+                    cooldown_wait
+                    if cooldown_wait > 0
+                    else max(self.backoff_factor * (2**attempt), retry_after)
+                )
+                if backoff > 0:
+                    time.sleep(backoff)
+                continue
+            backoff = self.backoff_factor * (2**attempt)
             if backoff > 0:
                 time.sleep(backoff)
         return None
