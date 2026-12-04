@@ -1,0 +1,70 @@
+name: Montar e empacotar artefato do GitHub Pages
+description: Monta _site com site/, JSONs e graficos SVG (regerando ou preservando os publicados) e envia o artefato do Pages.
+
+inputs:
+  atualizar_graficos:
+    description: "'true' para regerar os tres graficos SVG; 'false' para preservar os publicados"
+    required: false
+    default: 'false'
+  dia:
+    description: "Data de referencia no formato AAAA-MM-DD (opcional)"
+    required: false
+    default: ''
+  db:
+    description: "Caminho explicito do banco SQLite (opcional)"
+    required: false
+    default: ''
+  instalar_matplotlib:
+    description: "'true' para instalar matplotlib sob demanda (usado no deploy sem requirements.txt)"
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Montar arquivos estaticos e graficos do Pages
+      shell: bash
+      env:
+        ATUALIZAR_GRAFICOS: ${{ inputs.atualizar_graficos }}
+        DIA_GRAFICO: ${{ inputs.dia }}
+        DB_GRAFICO: ${{ inputs.db }}
+        INSTALAR_MATPLOTLIB: ${{ inputs.instalar_matplotlib }}
+      run: |
+        python scripts/build_pages.py
+
+        CHART_ARGS=()
+        if [ -n "$DB_GRAFICO" ]; then
+          CHART_ARGS+=(--db "$DB_GRAFICO")
+        fi
+        if [ -n "$DIA_GRAFICO" ]; then
+          CHART_ARGS+=(--dia "$DIA_GRAFICO")
+        fi
+
+        if [ "$ATUALIZAR_GRAFICOS" = "true" ]; then
+          if [ "$INSTALAR_MATPLOTLIB" = "true" ]; then
+            pip install --disable-pip-version-check 'matplotlib==3.11.1'
+          fi
+          python scripts/export_readme_charts.py --output-dir _site/assets "${CHART_ARGS[@]}"
+        else
+          # Preserva os graficos publicados ate a rodada 3 ou execucao com atualizar_graficos=true.
+          for arquivo in vagas-habilidades-30d.svg areas-habilidades.svg skills-presenca-vagas.svg; do
+            if ! curl --fail --silent --show-error --location --retry 3 \
+              "https://diasgarcia.github.io/tech-skills-br/assets/${arquivo}" \
+              --output "_site/assets/${arquivo}"; then
+              # O terceiro grafico pode ainda nao existir na primeira publicacao.
+              if [ "$arquivo" != "skills-presenca-vagas.svg" ]; then
+                exit 1
+              fi
+              if [ "$INSTALAR_MATPLOTLIB" = "true" ]; then
+                pip install --disable-pip-version-check 'matplotlib==3.11.1'
+              fi
+              python scripts/export_readme_charts.py --output-dir "$RUNNER_TEMP/readme-charts" "${CHART_ARGS[@]}"
+              cp "$RUNNER_TEMP/readme-charts/${arquivo}" "_site/assets/${arquivo}"
+            fi
+          done
+        fi
+
+    - name: Enviar artefato do GitHub Pages (_site)
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: '_site'
