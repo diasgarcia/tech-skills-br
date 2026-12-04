@@ -9,7 +9,7 @@ import sqlite3
 from unittest.mock import MagicMock
 
 import main
-from api.database import init_db
+from storage.database import init_db
 from scraper.config import (
     Settings,
     expand_linkedin_terms,

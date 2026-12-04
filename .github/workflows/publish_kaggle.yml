@@ -91,7 +91,7 @@ jobs:
           from pathlib import Path
           import os
           import kagglehub
-          from api.snapshots import sha256
+          from storage.snapshots import sha256
           from scripts.publish_huggingface import DATASET_CARD
 
           archive = Path(os.environ["RUNNER_TEMP"]) / "release-2026-10-27"

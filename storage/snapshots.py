@@ -6,7 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from api.database import connect_sqlite
+from storage.database import connect_sqlite
 
 ARTIFACT_NAMES = ("vagas.db", "vagas.csv")
 MANIFEST_NAME = "snapshot.json"

@@ -3,7 +3,7 @@ import csv
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from api.database import connect_sqlite, init_db
+from storage.database import connect_sqlite, init_db
 from scripts.export_seed import exportar_seed
 
 

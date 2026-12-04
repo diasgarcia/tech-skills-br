@@ -8,8 +8,8 @@ import sqlite3
 
 import pytest
 
-from api.database import connect_sqlite, init_db
-from api.snapshots import MANIFEST_NAME, sha256, verify_manifest
+from storage.database import connect_sqlite, init_db
+from storage.snapshots import MANIFEST_NAME, sha256, verify_manifest
 from scripts import release_snapshot
 
 

@@ -23,7 +23,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from api.database import connect_sqlite  # noqa: E402
+from storage.database import connect_sqlite  # noqa: E402
 from scraper.enrichment import read_summaries  # noqa: E402
 from scraper.enrichment_queries import pending_queries  # noqa: E402
 

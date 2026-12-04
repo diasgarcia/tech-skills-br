@@ -25,8 +25,8 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from api.database import resolve_sqlite_path
-from api.snapshots import sha256
+from storage.database import resolve_sqlite_path
+from storage.snapshots import sha256
 from scripts.export_dataset import EXPORT_DIR, PARQUET_NAME, _aplicar_tipos_vagas, exportar
 
 # Mantem os imports existentes de scripts e testes.

@@ -2,7 +2,7 @@
 
 from contextlib import closing
 
-from api.database import connect_sqlite
+from storage.database import connect_sqlite
 
 SCHEMA_VERSION = 3
 ADDITIONAL_COLUMNS = {

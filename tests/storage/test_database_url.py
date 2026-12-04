@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from api.database import connect_sqlite, database_url
+from storage.database import connect_sqlite, database_url
 
 
 @pytest.fixture(autouse=True)

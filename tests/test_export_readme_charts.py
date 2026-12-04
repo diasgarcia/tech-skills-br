@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from api.database import connect_sqlite, init_db
+from storage.database import connect_sqlite, init_db
 from scraper.charts import ChartJob
 from scripts import export_readme_charts
 from scripts.export_readme_charts import export_pages_charts, load_chart_jobs

@@ -27,7 +27,7 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from scraper.classifier import default_classifier  # noqa: E402
-from api.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
+from storage.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
 
 logger = logging.getLogger("reclassify_areas")
 

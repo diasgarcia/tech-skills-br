@@ -18,7 +18,7 @@ import json
 import logging
 from pathlib import Path
 
-from api.database import connect_sqlite
+from storage.database import connect_sqlite
 
 logger = logging.getLogger(__name__)
 

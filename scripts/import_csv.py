@@ -26,15 +26,15 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from api import vocabulary  # noqa: E402
-from api.database import (  # noqa: E402
+from storage import vocabulary  # noqa: E402
+from storage.database import (  # noqa: E402
     connect_sqlite,
     database_url,
     init_db,
     url_sem_senha,
 )
-from api.dates import parse_published_date, reference_date_from_csv  # noqa: E402
-from api.migrations import migrate_connection  # noqa: E402
+from storage.dates import parse_published_date, reference_date_from_csv  # noqa: E402
+from storage.migrations import migrate_connection  # noqa: E402
 from scraper.classifier import default_classifier  # noqa: E402
 from scraper.config import PROJECT_ROOT, workplace_override  # noqa: E402
 from scraper.consolidation import (  # noqa: E402

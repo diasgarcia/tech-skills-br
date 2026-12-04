@@ -5,7 +5,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from api.snapshots import sha256
+from storage.snapshots import sha256
 from scripts import export_kaggle as kaggle
 
 

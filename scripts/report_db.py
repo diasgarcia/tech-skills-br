@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from api.database import database_url, read_connection, url_sem_senha
+from storage.database import database_url, read_connection, url_sem_senha
 from scraper.config import DEFAULT_OUTPUT_DIR, PROJECT_ROOT
 
 
