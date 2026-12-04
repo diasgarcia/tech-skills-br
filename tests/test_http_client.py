@@ -391,3 +391,120 @@ def test_429_isolado_pode_recuperar_sem_encerrar_sessao(polite, monkeypatch, ret
     assert not polite.rate_limited
     assert polite.attempt_count == 4
     assert [call.args[0] for call in sleep.call_args_list] == waits * 2
+
+
+@pytest.mark.parametrize("impersonate", [None, "chrome"])
+def test_cooldown_429_pausa_duas_vezes_e_encerra_na_terceira(impersonate, monkeypatch):
+    sleep = MagicMock()
+    monkeypatch.setattr(time, "sleep", sleep)
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=0,
+        max_retries=3,
+        impersonate=impersonate,
+        rate_limit_cooldown_seconds=300.0,
+        max_rate_limit_pauses=2,
+    ) as session:
+        session.session.get = MagicMock(
+            return_value=MagicMock(status_code=429, headers={}, text="limite")
+        )
+
+        result = session.get("https://example.com/job")
+        after = session.get("https://example.com/outro")
+
+        assert result is None
+        assert after is None
+        assert session.rate_limited
+        assert session.attempt_count == 3
+        assert session.session.get.call_count == 3
+        assert [call.args[0] for call in sleep.call_args_list] == [300.0, 300.0]
+
+
+def test_cooldown_429_recupera_e_respeita_orcamento_global_da_sessao(monkeypatch):
+    sleep = MagicMock()
+    monkeypatch.setattr(time, "sleep", sleep)
+    ok = MagicMock(status_code=200)
+    limited = MagicMock(status_code=429, headers={}, text="limite")
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=0,
+        max_retries=3,
+        rate_limit_cooldown_seconds=300.0,
+        max_rate_limit_pauses=2,
+    ) as session:
+        session.session.get = MagicMock(side_effect=[limited, ok, limited, ok, limited])
+
+        r1 = session.get("https://example.com/1")
+        r2 = session.get("https://example.com/2")
+        r3 = session.get("https://example.com/3")
+
+        assert r1 is ok
+        assert r2 is ok
+        assert r3 is None
+        assert session.rate_limited
+        assert [call.args[0] for call in sleep.call_args_list] == [300.0, 300.0]
+
+
+def test_cooldown_429_encerra_sem_espera_quando_retry_after_excede_teto(monkeypatch):
+    sleep = MagicMock()
+    monkeypatch.setattr(time, "sleep", sleep)
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=0,
+        max_retries=3,
+        rate_limit_cooldown_seconds=300.0,
+        max_rate_limit_pauses=2,
+    ) as session:
+        session.session.get = MagicMock(
+            return_value=MagicMock(status_code=429, headers={"Retry-After": "3600"}, text="limite")
+        )
+
+        assert session.get("https://example.com/job") is None
+        assert session.rate_limited
+        assert session.attempt_count == 1
+        sleep.assert_not_called()
+
+
+@pytest.mark.parametrize("status", [401, 403])
+def test_cooldown_429_nao_repete_bloqueios_definitivos_de_acesso(status, monkeypatch):
+    sleep = MagicMock()
+    monkeypatch.setattr(time, "sleep", sleep)
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=0,
+        max_retries=3,
+        rate_limit_cooldown_seconds=300.0,
+        max_rate_limit_pauses=2,
+    ) as session:
+        session.session.get = MagicMock(
+            return_value=MagicMock(status_code=status, headers={}, text="bloqueado")
+        )
+
+        assert session.get("https://example.com/job") is None
+        assert not session.rate_limited
+        assert session.attempt_count == 1
+        sleep.assert_not_called()
+
+
+def test_cooldown_429_nao_dorme_em_post_nao_idempotente(monkeypatch):
+    sleep = MagicMock()
+    monkeypatch.setattr(time, "sleep", sleep)
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=0,
+        max_retries=3,
+        rate_limit_cooldown_seconds=300.0,
+        max_rate_limit_pauses=2,
+    ) as session:
+        session.session.post = MagicMock(
+            return_value=MagicMock(status_code=429, headers={}, text="limite")
+        )
+
+        assert session.post("https://example.com/op") is None
+        assert session.attempt_count == 1
+        sleep.assert_not_called()

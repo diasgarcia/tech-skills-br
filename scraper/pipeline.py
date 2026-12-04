@@ -82,6 +82,8 @@ def _collect_source(
         timeout_seconds=settings.timeout_seconds,
         max_retries=settings.max_retries,
         backoff_factor=settings.backoff_factor,
+        rate_limit_cooldown_seconds=settings.rate_limit_cooldown_seconds,
+        max_rate_limit_pauses=settings.max_rate_limit_pauses,
     ) as session:
         source = source_cls(session, settings)
         if reportar is not None:
