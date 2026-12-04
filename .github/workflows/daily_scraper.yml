@@ -118,21 +118,19 @@ jobs:
         run: |
           Remove-Item -Recurse -Force -ErrorAction SilentlyContinue output, data
 
-      - name: Configurar Python 3.12
-        uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-          cache: 'pip'
-          cache-dependency-path: |
-            requirements.txt
-            pyproject.toml
-
-      - name: Instalar dependencias Python
+      - name: Preparar ambiente Python local
         run: |
           $ErrorActionPreference = 'Stop'
-          python -m pip install --upgrade pip
+          $venvDir = Join-Path (Split-Path $PWD -Parent) 'tech-skills-br-venv'
+          $venvScripts = Join-Path $venvDir 'Scripts'
+          if (-not (Test-Path (Join-Path $venvScripts 'python.exe'))) {
+            python -m venv $venvDir
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Add-Content -Encoding UTF8 -Path $env:GITHUB_PATH -Value $venvScripts
+          & (Join-Path $venvScripts 'python.exe') -m pip install --upgrade pip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          pip install -r requirements.txt
+          & (Join-Path $venvScripts 'pip.exe') install -r requirements.txt tzdata
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Baixar snapshot de referencia (planejamento LinkedIn)
