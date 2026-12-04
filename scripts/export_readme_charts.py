@@ -3,34 +3,43 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from collections import defaultdict
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-
-from sqlalchemy import select
+import sys
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from api.database import read_session
-from api.models import Tecnologia, Vaga, vaga_tecnologia
+from api.database import read_connection
 from scraper.charts import ChartJob, export_readme_charts
+
+
+def _parse_iso_date(raw: str | date | None) -> date | None:
+    if not raw:
+        return None
+    if isinstance(raw, date):
+        return raw
+    try:
+        return date.fromisoformat(str(raw)[:10])
+    except ValueError:
+        return None
 
 
 def load_chart_jobs(db_path: str | Path | None = None) -> list[ChartJob]:
     """Carrega apenas os campos usados pelos graficos."""
-    with read_session(db_path) as session:
-        vacancy_rows = session.execute(
-            select(Vaga.id, Vaga.published_date, Vaga.area)
-        ).all()
-        skill_rows = session.execute(
-            select(vaga_tecnologia.c.vaga_id, Tecnologia.nome).join(
-                Tecnologia,
-                Tecnologia.id == vaga_tecnologia.c.tecnologia_id,
-            )
-        ).all()
+    with read_connection(db_path) as conn:
+        vacancy_rows = conn.execute(
+            "SELECT id, published_date, area FROM vagas"
+        ).fetchall()
+        skill_rows = conn.execute(
+            """
+            SELECT vt.vaga_id, t.nome
+            FROM vaga_tecnologia vt
+            JOIN tecnologias t ON t.id = vt.tecnologia_id
+            """
+        ).fetchall()
 
     skills_by_job: dict[int, list[str]] = defaultdict(list)
     for job_id, skill in skill_rows:
@@ -38,7 +47,7 @@ def load_chart_jobs(db_path: str | Path | None = None) -> list[ChartJob]:
 
     return [
         ChartJob(
-            published_date=published_date,
+            published_date=_parse_iso_date(published_date),
             area=area,
             skills=tuple(skills_by_job[job_id]),
         )

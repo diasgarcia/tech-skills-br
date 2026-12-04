@@ -15,34 +15,33 @@ duplicar.
 from __future__ import annotations
 
 import argparse
-import csv
 from contextlib import closing
+import csv
+from datetime import date, datetime
 import glob
 import logging
-import sys
-from datetime import date, datetime
 from pathlib import Path
-
-from sqlalchemy import func, select, text
-from sqlalchemy.orm import Session
+import sqlite3
+import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from api import vocabulary  # noqa: E402
 from api.database import (  # noqa: E402
-    Base,
+    connect_sqlite,
     database_url,
-    make_engine,
+    init_db,
     url_sem_senha,
 )
 from api.dates import parse_published_date, reference_date_from_csv  # noqa: E402
-from api.models import Tecnologia, Vaga  # noqa: E402
 from api.migrations import migrate_connection  # noqa: E402
 from scraper.classifier import default_classifier  # noqa: E402
-from scraper.consolidation import (  # noqa: E402
-    MIN_DATA_CORTE, canonical_company as _canonical_company, consolidate_description,
-)
 from scraper.config import PROJECT_ROOT, workplace_override  # noqa: E402
+from scraper.consolidation import (  # noqa: E402
+    MIN_DATA_CORTE,
+    canonical_company as _canonical_company,
+    consolidate_description,
+)
 from scraper.dedupe import identidade_no_link  # noqa: E402
 from scraper.geo import default_geo_classifier  # noqa: E402
 from scraper.models import (  # noqa: E402
@@ -51,7 +50,6 @@ from scraper.models import (  # noqa: E402
     normalize_location,
 )
 from scraper.skills import default_extractor  # noqa: E402
-
 
 logger = logging.getLogger("import_csv")
 
@@ -62,6 +60,14 @@ CAMPOS_TEXTO = [
     "url", "description", "area_matches", "search_term",
     "regiao", "polo",
 ]
+
+_VAGA_SELECT_SQL = """
+    SELECT id, source, external_id, title, company, area, seniority, location,
+           workplace_type, workplace_declared, published_date, url, description,
+           regiao, polo, enrich_encerrada, area_score, area_matches, search_term
+    FROM vagas
+"""
+
 
 def _data_iso(valor: str) -> date:
     """Valida --referencia no formato AAAA-MM-DD."""
@@ -82,19 +88,28 @@ def csv_mais_recente(output_dir: Path) -> Path:
     return Path(encontrados[-1])
 
 
-def semear_tecnologias(db: Session) -> dict[str, Tecnologia]:
-    """Garante uma linha para cada tecnologia de skills.yml."""
-    existentes = {t.nome: t for t in db.scalars(select(Tecnologia))}
+def semear_tecnologias(conn: sqlite3.Connection) -> dict[str, int]:
+    """Garante uma linha para cada tecnologia de skills.yml e devolve {nome: id}."""
+    existentes = {
+        nome: (tid, grupo)
+        for tid, nome, grupo in conn.execute("SELECT id, nome, grupo FROM tecnologias")
+    }
+    resultado: dict[str, int] = {nome: tid for nome, (tid, _) in existentes.items()}
     for nome, grupo in vocabulary.technologies().items():
         atual = existentes.get(nome)
         if atual is None:
-            atual = Tecnologia(nome=nome, grupo=grupo)
-            db.add(atual)
-            existentes[nome] = atual
-        elif atual.grupo != grupo:
-            atual.grupo = grupo
-    db.flush()
-    return existentes
+            tid = conn.execute(
+                "INSERT INTO tecnologias (nome, grupo) VALUES (?, ?)",
+                (nome, grupo),
+            ).lastrowid
+            assert tid is not None
+            resultado[nome] = tid
+        elif atual[1] != grupo:
+            conn.execute(
+                "UPDATE tecnologias SET grupo = ? WHERE id = ?",
+                (grupo, atual[0]),
+            )
+    return resultado
 
 
 def _float_ou_none(valor: str | None) -> float | None:
@@ -108,14 +123,73 @@ def _bool_csv(valor: str | None) -> bool:
     return (valor or "").strip().lower() in {"1", "true", "sim", "yes"}
 
 
-def _garantir_colunas(engine) -> None:
-    with closing(engine.raw_connection()) as conn:
-        migrate_connection(conn.driver_connection)
-
-
 def ler_csv(csv_path: Path):
     with open(csv_path, encoding="utf-8-sig", newline="") as fh:
         yield from csv.DictReader(fh)
+
+
+def _persist_vaga(conn: sqlite3.Connection, vaga: dict, *, is_new: bool) -> int:
+    if is_new:
+        if vaga["id"] is not None:
+            conn.execute(
+                """
+                INSERT INTO vagas (
+                    id, source, external_id, title, company, area, seniority, location,
+                    workplace_type, workplace_declared, published_date, url, description,
+                    regiao, polo, enrich_encerrada, area_score, area_matches, search_term
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    vaga["id"], vaga["source"], vaga["external_id"], vaga["title"],
+                    vaga["company"], vaga["area"], vaga["seniority"], vaga["location"],
+                    vaga["workplace_type"], int(bool(vaga["workplace_declared"])),
+                    vaga["published_date"], vaga["url"], vaga["description"],
+                    vaga["regiao"], vaga["polo"], int(bool(vaga["enrich_encerrada"])),
+                    vaga["area_score"], vaga["area_matches"], vaga["search_term"],
+                ),
+            )
+            return int(vaga["id"])
+        cursor = conn.execute(
+            """
+            INSERT INTO vagas (
+                source, external_id, title, company, area, seniority, location,
+                workplace_type, workplace_declared, published_date, url, description,
+                regiao, polo, enrich_encerrada, area_score, area_matches, search_term
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                vaga["source"], vaga["external_id"], vaga["title"],
+                vaga["company"], vaga["area"], vaga["seniority"], vaga["location"],
+                vaga["workplace_type"], int(bool(vaga["workplace_declared"])),
+                vaga["published_date"], vaga["url"], vaga["description"],
+                vaga["regiao"], vaga["polo"], int(bool(vaga["enrich_encerrada"])),
+                vaga["area_score"], vaga["area_matches"], vaga["search_term"],
+            ),
+        )
+        assert cursor.lastrowid is not None
+        vaga["id"] = int(cursor.lastrowid)
+        return vaga["id"]
+
+    conn.execute(
+        """
+        UPDATE vagas SET
+            title = ?, company = ?, area = ?, seniority = ?, location = ?,
+            workplace_type = ?, workplace_declared = ?, published_date = ?,
+            url = ?, description = ?, regiao = ?, polo = ?,
+            enrich_encerrada = ?, area_score = ?, area_matches = ?,
+            search_term = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+        """,
+        (
+            vaga["title"], vaga["company"], vaga["area"], vaga["seniority"],
+            vaga["location"], vaga["workplace_type"], int(bool(vaga["workplace_declared"])),
+            vaga["published_date"], vaga["url"], vaga["description"],
+            vaga["regiao"], vaga["polo"], int(bool(vaga["enrich_encerrada"])),
+            vaga["area_score"], vaga["area_matches"], vaga["search_term"],
+            vaga["id"],
+        ),
+    )
+    return int(vaga["id"])
 
 
 def importar(
@@ -125,18 +199,7 @@ def importar(
     referencia: date | None = None,
     data_minima: date | None = MIN_DATA_CORTE,
 ) -> dict:
-    engine = make_engine(db_path)
-    try:
-        return _importar_com_engine(engine, csv_path, db_path, recriar, referencia, data_minima)
-    finally:
-        engine.dispose()
-
-
-def _importar_com_engine(engine, csv_path, db_path, recriar, referencia, data_minima) -> dict:
-    if recriar:
-        Base.metadata.drop_all(engine)
-    Base.metadata.create_all(engine)
-    _garantir_colunas(engine)
+    init_db(db_path=db_path, recreate=recriar)
 
     if referencia is None:
         referencia = reference_date_from_csv(csv_path)
@@ -150,275 +213,275 @@ def _importar_com_engine(engine, csv_path, db_path, recriar, referencia, data_mi
     geo = default_geo_classifier()
     skill_extractor = default_extractor()
     valid_areas = set(vocabulary.areas())
-
     lote_seen_ids: set[tuple[str, str]] = set()
 
-    with Session(engine) as db:
-        tecnologias = semear_tecnologias(db)
-        conhecidas = {n.lower(): t for n, t in tecnologias.items()}
-        por_url_exata: dict[str, Vaga] = {}
-        por_identidade_link: dict[str, Vaga] = {}
-        for existente in db.scalars(select(Vaga).where(Vaga.url.is_not(None))):
-            url_existente = (existente.url or "").strip()
-            if not url_existente:
-                continue
-            por_url_exata.setdefault(url_existente, existente)
-            identidade = identidade_no_link(url_existente)
-            if identidade:
-                por_identidade_link.setdefault(identidade, existente)
+    with closing(connect_sqlite(db_path)) as conn:
+        conn.row_factory = sqlite3.Row
+        migrate_connection(conn)
 
-        with open(csv_path, encoding="utf-8-sig", newline="") as fh:
-            for linha in csv.DictReader(fh):
-                source = (linha.get("source") or "").strip()
-                external_id = (linha.get("external_id") or "").strip()
-                if not source or not external_id or not (linha.get("title") or "").strip():
-                    continue
+        with conn:
+            tecnologias = semear_tecnologias(conn)
+            conhecidas = {nome.lower(): tid for nome, tid in tecnologias.items()}
 
-                if (source, external_id) in lote_seen_ids:
-                    continue
-                lote_seen_ids.add((source, external_id))
+            por_chave: dict[tuple[str, str], dict] = {}
+            por_id: dict[int, dict] = {}
+            por_url_exata: dict[str, dict] = {}
+            por_identidade_link: dict[str, dict] = {}
+            for row in conn.execute(_VAGA_SELECT_SQL).fetchall():
+                existente = dict(row)
+                existente["workplace_declared"] = bool(existente["workplace_declared"])
+                existente["enrich_encerrada"] = bool(existente["enrich_encerrada"])
+                por_chave[(existente["source"], existente["external_id"])] = existente
+                por_id[int(existente["id"])] = existente
+                url_existente = (existente["url"] or "").strip()
+                if url_existente:
+                    por_url_exata.setdefault(url_existente, existente)
+                    identidade = identidade_no_link(url_existente)
+                    if identidade:
+                        por_identidade_link.setdefault(identidade, existente)
 
-                if not clf.is_tech(linha.get("title") or "", linha.get("description") or ""):
-                    nao_tech += 1
-                    continue
-
-                pub_date = parse_published_date(
-                    linha.get("published_date"), referencia
-                )
-                if limite_data and pub_date is not None and pub_date < limite_data:
-                    continue
-
-                vaga = db.scalar(
-                    select(Vaga).where(
-                        Vaga.source == source, Vaga.external_id == external_id
-                    )
-                )
-                url_csv = (linha.get("url") or "").strip()
-                identidade_link = identidade_no_link(url_csv)
-                if vaga is None and url_csv:
-                    vaga = por_url_exata.get(url_csv)
-                if vaga is None and identidade_link:
-                    vaga = por_identidade_link.get(identidade_link)
-
-
-                if vaga is None:
-                    vaga = Vaga(source=source, external_id=external_id)
-                    # Restaura o id persistido no seed (coluna db_id);
-                    # so vale na CRIACAO -- atualizacao nunca troca id.
-                    db_id = (linha.get("db_id") or "").strip()
-                    if db_id.isdigit() and int(db_id) > 0:
-                        if db.get(Vaga, int(db_id)) is None:
-                            vaga.id = int(db_id)
-                    db.add(vaga)
-                    criadas += 1
-                else:
-                    atualizadas += 1
-
-                declared_workplace_before = (
-                    vaga.workplace_type if vaga.workplace_declared else ""
-                )
-
-                if url_csv:
-                    por_url_exata.setdefault(url_csv, vaga)
-                if identidade_link:
-                    por_identidade_link.setdefault(identidade_link, vaga)
-
-
-                # Linha da rodada sem descricao nao pode apagar uma
-                # descricao ja salva (pipeline --no-enrich deixa o campo
-                # vazio para vagas do LinkedIn).
-                descricao_preservada = False
-                for campo in CAMPOS_TEXTO:
-                    novo = (linha.get(campo) or "").strip() or None
-                    if campo == "company" and novo:
-                        novo = _canonical_company(novo) or None
-                        # Cards incompletos do LinkedIn podem devolver apenas
-                        # uma letra no lugar da empresa. Esse valor nao pode
-                        # apagar um nome valido que ja esteja consolidado.
-                        if novo is None and vaga.company:
-                            continue
-                    # Slug de URL como empresa (ex.: GeekHunter grava o
-                    # segmento do caminho) nao regride um nome real ja
-                    # corrigido pelo enriquecimento ("Code Group").
-                    if (
-                        campo == "company"
-                        and novo
-                        and "-" in novo
-                        and " " not in novo
-                        and novo == novo.lower()
-                        and vaga.company
-                        and " " in vaga.company
-                    ):
+            with open(csv_path, encoding="utf-8-sig", newline="") as fh:
+                for linha in csv.DictReader(fh):
+                    source = (linha.get("source") or "").strip()
+                    external_id = (linha.get("external_id") or "").strip()
+                    if not source or not external_id or not (linha.get("title") or "").strip():
                         continue
-                    # Snippet novo nao regride descricao enriquecida: o
-                    # card do Vagas.com traz ~400 chars (com ou sem "...").
-                    if campo == "description":
-                        decision = consolidate_description(vaga.description, novo)
-                        descricao_preservada = decision.preserved
-                        novo = decision.text or None
-                    setattr(vaga, campo, novo)
 
-                # Marcacao de anúncio encerrado so liga, nunca desliga:
-                # o CSV da rodada nao traz o campo, e um 404 nao reabre.
-                if (linha.get("enrich_encerrada") or "").strip() in ("1", "true", "True"):
-                    vaga.enrich_encerrada = True
+                    if (source, external_id) in lote_seen_ids:
+                        continue
+                    lote_seen_ids.add((source, external_id))
 
-                workplace_declared = linha.get("workplace_declared")
-                incoming_declared = (
-                    workplace_declared not in (None, "")
-                    and _bool_csv(workplace_declared)
-                )
-                if incoming_declared:
-                    vaga.workplace_declared = True
-                elif declared_workplace_before:
-                    vaga.workplace_type = declared_workplace_before
-                    vaga.workplace_declared = True
+                    if not clf.is_tech(linha.get("title") or "", linha.get("description") or ""):
+                        nao_tech += 1
+                        continue
 
-                curated_workplace = workplace_override(source, external_id)
-                if curated_workplace:
-                    vaga.workplace_type = curated_workplace
-                    vaga.workplace_declared = True
-
-                vaga.title = (linha.get("title") or "").strip()
-
-                area_csv = (linha.get("area") or "").strip()
-                if not area_csv or area_csv not in valid_areas or area_csv == "Outros/TI Geral":
-                    # Nao deixa uma linha SEM descricao rebaixar uma area ja
-                    # bem classificada: o pipeline roda com --no-enrich, entao
-                    # o CSV da rodada traz area de fallback (so titulo) para
-                    # vagas do LinkedIn. A area boa fica; quando houver
-                    # descricao, a reclassificacao pode corrigir para melhor.
-                    ja_tem_area_valida = (
-                        vaga.area in valid_areas and vaga.area != "Outros/TI Geral"
+                    pub_date = parse_published_date(
+                        linha.get("published_date"), referencia
                     )
-                    if ja_tem_area_valida and not (vaga.description or "").strip():
-                        pass
+                    if limite_data and pub_date is not None and pub_date < limite_data:
+                        continue
+
+                    vaga = por_chave.get((source, external_id))
+                    url_csv = (linha.get("url") or "").strip()
+                    identidade_link = identidade_no_link(url_csv)
+                    if vaga is None and url_csv:
+                        vaga = por_url_exata.get(url_csv)
+                    if vaga is None and identidade_link:
+                        vaga = por_identidade_link.get(identidade_link)
+
+                    is_new = vaga is None
+                    if is_new:
+                        desired_id = None
+                        db_id = (linha.get("db_id") or "").strip()
+                        if db_id.isdigit() and int(db_id) > 0 and int(db_id) not in por_id:
+                            desired_id = int(db_id)
+                        vaga = {
+                            "id": desired_id,
+                            "source": source,
+                            "external_id": external_id,
+                            "title": "",
+                            "company": None,
+                            "area": "",
+                            "seniority": None,
+                            "location": None,
+                            "workplace_type": None,
+                            "workplace_declared": False,
+                            "published_date": None,
+                            "url": None,
+                            "description": None,
+                            "regiao": None,
+                            "polo": None,
+                            "enrich_encerrada": False,
+                            "area_score": None,
+                            "area_matches": None,
+                            "search_term": None,
+                        }
+                        criadas += 1
                     else:
-                        classified = clf.classify(vaga.title, vaga.description or "")
-                        vaga.area = classified.area
-                        vaga.area_score = classified.score
-                        vaga.area_matches = ", ".join(classified.matches)
-                else:
-                    vaga.area = area_csv
-                    vaga.area_score = _float_ou_none(linha.get("area_score"))
+                        atualizadas += 1
 
-                vaga.published_date = pub_date
-                if vaga.published_date is None:
-                    sem_data += 1
-
-
-                if vaga.source == "linkedin":
-                    vaga.workplace_type = infer_linkedin_workplace(
-                        vaga.workplace_type,
-                        vaga.workplace_declared,
-                        location=vaga.location,
-                        title=vaga.title,
-                        description=vaga.description,
+                    declared_workplace_before = (
+                        vaga["workplace_type"] if vaga["workplace_declared"] else ""
                     )
-                else:
-                    vaga.workplace_type = infer_workplace(
-                        vaga.workplace_type,
-                        location=vaga.location,
-                        title=vaga.title,
-                        description=vaga.description,
-                    )
-                if not vaga.regiao or vaga.regiao == "Não informado":
-                    polo, regiao = geo.classify(vaga.location, vaga.workplace_type)
-                    vaga.polo = polo
-                    vaga.regiao = regiao
 
-                nomes_csv = [
-                    n.strip() for n in (linha.get("skills") or "").split(",") if n.strip()
-                ]
-                nomes_extraidos = (
-                    skill_extractor.extract(vaga.title, vaga.description or "")
-                    if descricao_preservada
-                    else []
-                )
-                nomes = sorted(set(nomes_csv) | set(nomes_extraidos))
-                if nomes:
-                    # O CSV pode vir de um card resumido. As skills precisam
-                    # considerar a descricao FINAL preservada acima; usar so
-                    # a lista parcial da rodada apagava vinculos validos como
-                    # Node-RED e n8n. Skills encontradas antes do truncamento
-                    # do CSV tambem sao mantidas por meio de nomes_csv.
-                    #
-                    # Sem descricao e sem skills novas, nao ha evidencia para
-                    # substituir os vinculos acumulados pelo enriquecimento.
-                    # Sincronizacao por SQL direto: o diff de colecao do ORM
-                    # inseriu pares repetidos em vaga_tecnologia e derrubou
-                    # a rodada de 06/09 com UNIQUE. DELETE + INSERT OR IGNORE
-                    # nao pode duplicar.
-                    ids_novas = [
-                        conhecidas[n.lower()].id
-                        for n in nomes
-                        if n.lower() in conhecidas
+                    descricao_preservada = False
+                    for campo in CAMPOS_TEXTO:
+                        novo = (linha.get(campo) or "").strip() or None
+                        if campo == "company" and novo:
+                            novo = _canonical_company(novo) or None
+                            if novo is None and vaga["company"]:
+                                continue
+                        if (
+                            campo == "company"
+                            and novo
+                            and "-" in novo
+                            and " " not in novo
+                            and novo == novo.lower()
+                            and vaga["company"]
+                            and " " in vaga["company"]
+                        ):
+                            continue
+                        if campo == "description":
+                            decision = consolidate_description(vaga["description"], novo)
+                            descricao_preservada = decision.preserved
+                            novo = decision.text or None
+                        vaga[campo] = novo
+
+                    if (linha.get("enrich_encerrada") or "").strip() in ("1", "true", "True"):
+                        vaga["enrich_encerrada"] = True
+
+                    workplace_declared = linha.get("workplace_declared")
+                    incoming_declared = (
+                        workplace_declared not in (None, "")
+                        and _bool_csv(workplace_declared)
+                    )
+                    if incoming_declared:
+                        vaga["workplace_declared"] = True
+                    elif declared_workplace_before:
+                        vaga["workplace_type"] = declared_workplace_before
+                        vaga["workplace_declared"] = True
+
+                    curated_workplace = workplace_override(source, external_id)
+                    if curated_workplace:
+                        vaga["workplace_type"] = curated_workplace
+                        vaga["workplace_declared"] = True
+
+                    vaga["title"] = (linha.get("title") or "").strip()
+
+                    area_csv = (linha.get("area") or "").strip()
+                    if not area_csv or area_csv not in valid_areas or area_csv == "Outros/TI Geral":
+                        ja_tem_area_valida = (
+                            vaga["area"] in valid_areas and vaga["area"] != "Outros/TI Geral"
+                        )
+                        if not (ja_tem_area_valida and not (vaga["description"] or "").strip()):
+                            classified = clf.classify(vaga["title"], vaga["description"] or "")
+                            vaga["area"] = classified.area
+                            vaga["area_score"] = classified.score
+                            vaga["area_matches"] = ", ".join(classified.matches)
+                    else:
+                        vaga["area"] = area_csv
+                        vaga["area_score"] = _float_ou_none(linha.get("area_score"))
+
+                    vaga["published_date"] = pub_date.isoformat() if pub_date is not None else None
+                    if pub_date is None:
+                        sem_data += 1
+
+                    if vaga["source"] == "linkedin":
+                        vaga["workplace_type"] = infer_linkedin_workplace(
+                            vaga["workplace_type"],
+                            vaga["workplace_declared"],
+                            location=vaga["location"],
+                            title=vaga["title"],
+                            description=vaga["description"],
+                        )
+                    else:
+                        vaga["workplace_type"] = infer_workplace(
+                            vaga["workplace_type"],
+                            location=vaga["location"],
+                            title=vaga["title"],
+                            description=vaga["description"],
+                        )
+                    if not vaga["regiao"] or vaga["regiao"] == "Não informado":
+                        polo, regiao = geo.classify(vaga["location"], vaga["workplace_type"])
+                        vaga["polo"] = polo
+                        vaga["regiao"] = regiao
+
+                    vid = _persist_vaga(conn, vaga, is_new=is_new)
+                    por_chave[(vaga["source"], vaga["external_id"])] = vaga
+                    por_id[vid] = vaga
+                    if url_csv:
+                        por_url_exata.setdefault(url_csv, vaga)
+                    if identidade_link:
+                        por_identidade_link.setdefault(identidade_link, vaga)
+
+                    nomes_csv = [
+                        n.strip() for n in (linha.get("skills") or "").split(",") if n.strip()
                     ]
-                    if not ids_novas:
-                        continue  # nomes desconhecidos nao invalidam as relacoes existentes
-                    db.flush()  # garante o id da vaga recem-criada
-                    vid = vaga.id
-                    db.execute(
-                        text("DELETE FROM vaga_tecnologia WHERE vaga_id = :vid"),
-                        {"vid": vid},
+                    nomes_extraidos = (
+                        skill_extractor.extract(vaga["title"], vaga["description"] or "")
+                        if descricao_preservada
+                        else []
                     )
-                    for tid in ids_novas:
-                        db.execute(
-                            text(
-                                "INSERT OR IGNORE INTO vaga_tecnologia "
-                                "(vaga_id, tecnologia_id) VALUES (:vid, :tid)"
-                            ),
-                            {"vid": vid, "tid": tid},
+                    nomes = sorted(set(nomes_csv) | set(nomes_extraidos))
+                    if nomes:
+                        ids_novas = [
+                            conhecidas[n.lower()]
+                            for n in nomes
+                            if n.lower() in conhecidas
+                        ]
+                        if not ids_novas:
+                            continue
+                        conn.execute(
+                            "DELETE FROM vaga_tecnologia WHERE vaga_id = ?",
+                            (vid,),
+                        )
+                        conn.executemany(
+                            "INSERT OR IGNORE INTO vaga_tecnologia "
+                            "(vaga_id, tecnologia_id) VALUES (?, ?)",
+                            [(vid, tid) for tid in ids_novas],
                         )
 
-        if limite_data:
-            from sqlalchemy import delete
-            db.execute(delete(Vaga).where(Vaga.published_date < limite_data))
-
-
-        todas_vagas = db.scalars(select(Vaga)).all()
-        for v in todas_vagas:
-            if v.company:
-                v.company = _canonical_company(v.company)
-            if v.location:
-                v.location = normalize_location(v.location)
-
-            # A label oficial do LinkedIn e autoridade. Sem ela, apenas texto
-            # explicito pode definir a modalidade; uma cidade nao prova que a
-            # vaga seja presencial.
-            if v.source == "linkedin":
-                reavaliada = infer_linkedin_workplace(
-                    v.workplace_type,
-                    v.workplace_declared,
-                    location=v.location,
-                    title=v.title,
-                    description=v.description,
-                )
-                if reavaliada != v.workplace_type:
-                    v.workplace_type = reavaliada
-                    v.polo, v.regiao = geo.classify(v.location, reavaliada)
-
-            if (
-                v.source != "linkedin"
-                and (not v.workplace_type or v.workplace_type == "Não informado")
-            ):
-                v.workplace_type = infer_workplace(
-                    v.workplace_type,
-                    location=v.location,
-                    title=v.title,
-                    description=v.description,
-                    source=v.source,
+            if limite_data:
+                conn.execute(
+                    "DELETE FROM vagas WHERE published_date < ?",
+                    (limite_data.isoformat(),),
                 )
 
-            if not v.regiao or v.regiao == "Não informado":
-                polo, regiao = geo.classify(v.location, v.workplace_type)
-                v.polo = polo
-                v.regiao = regiao
+            for row in conn.execute(
+                """
+                SELECT id, source, company, location, title, description,
+                       workplace_type, workplace_declared, polo, regiao
+                FROM vagas
+                """
+            ).fetchall():
+                company = _canonical_company(row["company"]) if row["company"] else row["company"]
+                location = normalize_location(row["location"]) if row["location"] else row["location"]
+                workplace = row["workplace_type"]
+                polo = row["polo"]
+                regiao = row["regiao"]
 
+                if row["source"] == "linkedin":
+                    reavaliada = infer_linkedin_workplace(
+                        workplace,
+                        bool(row["workplace_declared"]),
+                        location=location,
+                        title=row["title"],
+                        description=row["description"],
+                    )
+                    if reavaliada != workplace:
+                        workplace = reavaliada
+                        polo, regiao = geo.classify(location, reavaliada)
 
-        db.commit()
+                if row["source"] != "linkedin" and (not workplace or workplace == "Não informado"):
+                    workplace = infer_workplace(
+                        workplace,
+                        location=location,
+                        title=row["title"],
+                        description=row["description"],
+                        source=row["source"],
+                    )
 
-        total_vagas = db.scalar(select(func.count()).select_from(Vaga)) or 0
+                if not regiao or regiao == "Não informado":
+                    polo, regiao = geo.classify(location, workplace)
+
+                if (
+                    company != row["company"]
+                    or location != row["location"]
+                    or workplace != row["workplace_type"]
+                    or polo != row["polo"]
+                    or regiao != row["regiao"]
+                ):
+                    conn.execute(
+                        """
+                        UPDATE vagas
+                        SET company = ?, location = ?, workplace_type = ?,
+                            polo = ?, regiao = ?, updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                        """,
+                        (company, location, workplace, polo, regiao, row["id"]),
+                    )
+
+            total_vagas = conn.execute("SELECT COUNT(*) FROM vagas").fetchone()[0] or 0
 
     return {
         "csv": csv_path.name,
@@ -478,5 +541,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-
     raise SystemExit(main())
