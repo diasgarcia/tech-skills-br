@@ -526,3 +526,15 @@ Reduzi a pressão de requisições no LinkedIn e tornei a coleta mais resiliente
 - Implementei planejamento incremental via `--state-db`: janela dinâmica (`8h`/`12h`/`24h`, voltando para `24h` após qualquer falha ou anomalia), parada antecipada após duas páginas seguidas já conhecidas no banco e retomada prioritária de `unfetched_terms` após 429.
 - Separei `daily_scraper.yml` em dois jobs/runners distintos (`collect` → `scrape-and-update`), ordenei a fila do enriquecimento do LinkedIn (nunca tentadas primeiro + rotação de falhas) e passei `--limit 40 --delay 2.0`.
 - Adicionei cooldown isolado por fonte para `HTTP 429` na coleta: até duas pausas de 5 minutos por sessão (sem afetar as demais fontes em paralelo e encerrando na terceira ocorrência ou em `Retry-After` acima do teto).
+
+---
+
+### 04/12/2026
+
+Reorganizei a arquitetura e os pipelines de CI sem alterar as coletas diárias nem o contrato dos snapshots:
+
+- Extraí `scraper/workplace.py` e `scraper/text.py` de `scraper/models.py`, apliquei cache em `default_extractor()`/`default_filter()`, ativei regras `B` e `UP` no `ruff` e paralelizei os testes no CI com `pytest-xdist` (`pytest -n auto`).
+- Eliminei shell duplicado nos workflows criando duas composite actions (`.github/actions/check-pages-snapshot` e `.github/actions/commit-data`) e passei o `daily_scraper.yml` a ler métricas diretamente de `output/collection_metrics.json` via `jq`.
+- Movi os parsers de páginas de detalhe de `scripts/enrich_outras_fontes.py` para seus coletores em `scraper/sources/` e unifiquei as chaves de diagnóstico em `scraper/enrichment.py`.
+- Removi a dependência de `SQLAlchemy`, consolidando o banco em `sqlite3` puro com fonte única de esquema (`schema.sql`) mantendo 100% de compatibilidade com a versão 3 dos snapshots existentes.
+- Renomeei `api/` para `storage/` (e `tests/api/` para `tests/storage/`) e movi o frontend estático de `.github/web/` para `site/` (com geração local dos JSON em `site/api/`, preservando `/api/*.json` no Pages).
