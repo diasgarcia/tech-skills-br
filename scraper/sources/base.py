@@ -87,6 +87,14 @@ class JobSource(ABC):
         """Teto efetivo de paginacao: o menor entre CLI e o natural da fonte."""
         return min(self.settings.max_pages_per_term, self.MAX_PAGES_PER_TERM)
 
+    def _term_match_signals(self, term: str) -> list[str]:
+        """Sinais exigidos para resultados do termo indicado."""
+        return self.settings.term_match_rules.get(term, [])
+
+    def _record_unfetched_term(self, term: str) -> None:
+        if term not in self.stats.unfetched_terms:
+            self.stats.unfetched_terms.append(term)
+
     @abstractmethod
     def fetch_term(self, term: str) -> list[Job]:
         """Coleta as vagas de um unico termo de busca."""
@@ -97,9 +105,12 @@ class JobSource(ABC):
         total_terms = len(terms)
         for idx, term in enumerate(terms, 1):
             if getattr(self.session, "rate_limited", False):
+                remaining = terms[idx - 1:]
+                for pending in remaining:
+                    self._record_unfetched_term(pending)
                 logger.warning(
                     "[%s] coleta interrompida por HTTP 429; %d termos nao tentados.",
-                    self.name, total_terms - idx + 1,
+                    self.name, len(remaining),
                 )
                 break
             errors_before = len(self.stats.errors)
@@ -109,13 +120,16 @@ class JobSource(ABC):
                 message = f"{self.name}/{term}: {exc}"
                 logger.warning("Erro coletando %s", message)
                 self.stats.errors.append(message)
+                self._record_unfetched_term(term)
                 continue
+            if getattr(self.session, "rate_limited", False):
+                self._record_unfetched_term(term)
             status = getattr(self.session, "last_status_code", None)
             if isinstance(status, int) and status >= 400 and len(self.stats.errors) == errors_before:
                 message = f"{self.name}/{term}: HTTP {status} durante a coleta."
                 logger.warning(message)
                 self.stats.errors.append(message)
-            sinais = self.settings.term_match_rules.get(term, [])
+            sinais = self._term_match_signals(term)
             if sinais:
                 total_encontrado = len(found)
                 found = [

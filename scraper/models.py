@@ -455,3 +455,4 @@ class SourceStats:
     raw_jobs: int = 0
     errors: list[str] = field(default_factory=list)
     collection_profile: str | None = None
+    unfetched_terms: list[str] = field(default_factory=list)

@@ -73,6 +73,83 @@ def load_source_term_exclusions(source: str) -> set[str]:
     return {str(term).strip() for term in termos if str(term).strip()}
 
 
+def load_linkedin_or_groups() -> list[dict[str, object]]:
+    """Grupos booleanos OR declarados para o LinkedIn em coletores.yml."""
+    raw_groups = (_collector_rules().get("linkedin") or {}).get("grupos_or") or []
+    groups: list[dict[str, object]] = []
+    for entry in raw_groups:
+        if not isinstance(entry, dict):
+            continue
+        consulta = str(entry.get("consulta") or "").strip()
+        termos = [
+            str(term).strip()
+            for term in (entry.get("termos") or [])
+            if str(term).strip()
+        ]
+        if consulta and len(termos) >= 2:
+            groups.append({"consulta": consulta, "termos": termos})
+    return groups
+
+
+def expand_linkedin_terms(
+    terms: list[str],
+    *,
+    excluded: set[str] | None = None,
+    groups: list[dict[str, object]] | None = None,
+    term_match_rules: dict[str, list[str]] | None = None,
+) -> tuple[list[str], dict[str, list[str]]]:
+    """Aplica exclusoes e colapsa grupos OR do LinkedIn preservando a ordem.
+
+    Um grupo OR so substitui seus membros quando pelo menos 2 termos dele
+    estao presentes na lista pedida (preservando buscas pontuais via `--terms`).
+    Quando todos os membros colapsados exigem sinais de validacao, a consulta
+    combinada herda a uniao desses sinais.
+    """
+    excluded = excluded if excluded is not None else load_source_term_exclusions("linkedin")
+    groups = groups if groups is not None else load_linkedin_or_groups()
+    match_rules = term_match_rules if term_match_rules is not None else {}
+
+    filtered = [term for term in terms if term not in excluded]
+    present = set(filtered)
+
+    member_to_group: dict[str, dict[str, object]] = {}
+    active_members_by_query: dict[str, list[str]] = {}
+    for group in groups:
+        consulta = str(group["consulta"])
+        members = [str(t) for t in group["termos"] if str(t) in present]
+        if len(members) >= 2:
+            active_members_by_query[consulta] = members
+            for member in members:
+                member_to_group[member] = group
+
+    effective: list[str] = []
+    emitted_queries: set[str] = set()
+    extra_match_rules: dict[str, list[str]] = {}
+
+    for term in filtered:
+        group = member_to_group.get(term)
+        if group is None:
+            effective.append(term)
+            continue
+        consulta = str(group["consulta"])
+        if consulta in emitted_queries:
+            continue
+        emitted_queries.add(consulta)
+        effective.append(consulta)
+        members = active_members_by_query[consulta]
+        if all(match_rules.get(member) for member in members):
+            merged: list[str] = []
+            seen_signals: set[str] = set()
+            for member in members:
+                for signal in match_rules[member]:
+                    if signal not in seen_signals:
+                        seen_signals.add(signal)
+                        merged.append(signal)
+            extra_match_rules[consulta] = merged
+
+    return effective, extra_match_rules
+
+
 def load_term_match_rules() -> dict[str, list[str]]:
     """Sinais exigidos nos resultados de buscas textuais muito especificas."""
     dados = _collector_rules()
@@ -198,11 +275,20 @@ class Settings:
     # (so para vagas pendentes, via scripts/enrich_descriptions.py).
     enrich_linkedin: bool = True
 
+    # Planejamento incremental do LinkedIn (preenchido via --state-db).
+    # Padrao: janela de 24h, sem IDs conhecidos e sem reordenacao de termos.
+    linkedin_window_seconds: int = 86400
+    linkedin_known_ids: frozenset[str] = field(default_factory=frozenset)
+    linkedin_priority_terms: tuple[str, ...] = ()
+    linkedin_known_pages_stop: int = 2
+
     def __post_init__(self) -> None:
         for name in ("page_size", "start_page", "max_pages_per_term", "abler_days_back", "recrutei_days_back",
-                     "jobbol_days_back"):
+                     "jobbol_days_back", "linkedin_window_seconds"):
             if getattr(self, name) < 1:
                 raise ValueError(f"{name} deve ser maior que zero.")
+        if self.linkedin_known_pages_stop < 0:
+            raise ValueError("linkedin_known_pages_stop nao pode ser negativo.")
         if self.page_size > 100:
             raise ValueError("page_size deve ser no maximo 100.")
         for name in ("delay_seconds", "timeout_seconds", "backoff_factor"):

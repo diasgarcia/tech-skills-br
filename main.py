@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 from scraper.config import DELAYS_PADRAO, Settings, _load_dotenv, load_search_terms
+from scraper.linkedin_state import plan_linkedin_collection
 from scraper.pipeline import run
 from scraper.quality import has_blocking_alerts
 from scraper.sources import AVAILABLE_SOURCES, DEFAULT_SOURCES
@@ -117,6 +118,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="Ativa as protecoes de qualidade usadas pela coleta automatica.",
     )
     parser.add_argument(
+        "--state-db", type=Path, default=None,
+        help="Banco SQLite existente (somente leitura) para planejamento incremental "
+             "do LinkedIn (IDs conhecidos, janela dinamica e retomada de termos).",
+    )
+    parser.add_argument(
         "-v", "--verbose", action="store_true", help="Log detalhado (DEBUG)."
     )
     return parser
@@ -162,6 +168,25 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _settings_from_args(args, overrides) -> Settings:
+    linkedin_kwargs: dict = {}
+    state_db = getattr(args, "state_db", None)
+    if state_db is not None and "linkedin" in args.sources:
+        plan = plan_linkedin_collection(state_db)
+        logging.getLogger(__name__).info(
+            "LinkedIn incremental: janela=%s, perfil=%s, %d IDs conhecidos, "
+            "%d termos prioritarios (%s)",
+            f"r{plan.window_seconds}",
+            plan.collection_profile,
+            len(plan.known_ids),
+            len(plan.priority_terms),
+            plan.reason,
+        )
+        linkedin_kwargs = {
+            "linkedin_window_seconds": plan.window_seconds,
+            "linkedin_known_ids": plan.known_ids,
+            "linkedin_priority_terms": plan.priority_terms,
+        }
+
     return Settings(
         search_terms=args.terms or load_search_terms(),
         sources=args.sources,
@@ -180,6 +205,7 @@ def _settings_from_args(args, overrides) -> Settings:
             **DELAYS_PADRAO,
             **overrides,
         },
+        **linkedin_kwargs,
     )
 
 
