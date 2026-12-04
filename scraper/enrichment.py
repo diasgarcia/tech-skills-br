@@ -10,6 +10,10 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Event
 
+CHAVE_DIAGNOSTICO = "_diagnostico"
+CHAVE_DETALHES = "_detalhes"
+CHAVE_INDISPONIVEL = "_indisponivel"
+
 
 class BatchStopped(Exception):
     """A fila parou antes de iniciar a chamada HTTP desta vaga."""
@@ -59,9 +63,9 @@ class DetailResult:
         return cls(
             data=payload,
             status=status,
-            unavailable=bool(payload.pop("_indisponivel", False)),
-            reason=str(payload.pop("_diagnostico", "") or "").strip(),
-            details=str(payload.pop("_detalhes", "") or "").strip(),
+            unavailable=bool(payload.pop(CHAVE_INDISPONIVEL, False)),
+            reason=str(payload.pop(CHAVE_DIAGNOSTICO, "") or "").strip(),
+            details=str(payload.pop(CHAVE_DETALHES, "") or "").strip(),
         )
 
 

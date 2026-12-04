@@ -41,7 +41,23 @@ from .base import JobSource
 logger = logging.getLogger(__name__)
 
 API_URL = "https://trampos.co/api/v2/opportunities"
+DETAIL_API_URL = f"{API_URL}/{{slug}}"
 SITE_URL = "https://trampos.co"
+
+
+def parse_trampos_detail(payload: dict) -> str:
+    """Monta o texto completo a partir do payload de detalhe da API Trampos."""
+    opp = payload.get("opportunity") or {}
+    partes: list[str] = []
+    for campo in ("description", "prerequisite", "desirable", "other_info"):
+        valor = opp.get(campo)
+        if isinstance(valor, str) and valor.strip():
+            partes.append(valor.strip())
+        elif isinstance(valor, list):
+            texto = " ".join(str(v) for v in valor if v).strip()
+            if texto:
+                partes.append(texto)
+    return " ".join(partes)
 
 
 def _carregar_tipos() -> dict[str, str]:

@@ -23,12 +23,14 @@ Detalhes praticos descobertos testando ao vivo:
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 
 from bs4 import BeautifulSoup
 
-from ..models import Job, normalize_workplace
+from ..enrichment import CHAVE_DIAGNOSTICO, CHAVE_INDISPONIVEL
+from ..models import Job, normalize_workplace, strip_html
 from .base import JobSource
 
 logger = logging.getLogger(__name__)
@@ -40,6 +42,36 @@ _CARD_RE = re.compile(r"^job-")
 _WS_RE = re.compile(r"\s+")
 _HORA_RE = re.compile(r"há \d+ (horas|dias)", re.I)
 _PAGE_RE = re.compile(r"(?:[?&])page=(\d+)")
+
+
+def parse_geekhunter_detail(html: str, *, status: int | None = 200) -> dict[str, object]:
+    """Extrai descricao completa, empresa e data do JSON-LD JobPosting."""
+    soup = BeautifulSoup(html, "html.parser")
+    dados: dict[str, object] = {}
+    encontrou_vaga = False
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(script.string or "")
+        except (ValueError, TypeError):
+            continue
+        if data.get("@type") != "JobPosting":
+            continue
+        encontrou_vaga = True
+        descricao = strip_html(data.get("description") or "")
+        skills = (data.get("skills") or "").strip()
+        if skills:
+            descricao = f"{descricao} Skills: {skills}."
+        dados["description"] = descricao
+        org = data.get("hiringOrganization") or {}
+        dados["company"] = (org.get("name") or "").strip()
+        dados["published_date"] = (data.get("datePosted") or "")[:10]
+        break
+    if not encontrou_vaga and status == 200:
+        return {
+            CHAVE_DIAGNOSTICO: "pagina_institucional_sem_anuncio",
+            CHAVE_INDISPONIVEL: True,
+        }
+    return dados
 
 
 class GeekHunterSource(JobSource):
