@@ -1,0 +1,65 @@
+name: Comitar e enviar dados atualizados
+description: Comita os arquivos indicados como github-actions[bot] com rebase e retry em caso de corrida.
+
+inputs:
+  titulo:
+    description: Linha de assunto do commit
+    required: true
+  arquivo_corpo:
+    description: Caminho do arquivo com o corpo do commit
+    required: true
+  arquivos:
+    description: Padroes de arquivos para adicionar ao stage (separados por espaco)
+    required: false
+    default: docs/relatorios/*.md
+  ativo:
+    description: "'1' para comitar quando houver mudancas; qualquer outro valor pula o commit"
+    required: false
+    default: '1'
+
+runs:
+  using: composite
+  steps:
+    - name: Comitar e enviar alteracoes
+      shell: bash
+      env:
+        TITULO_COMMIT: ${{ inputs.titulo }}
+        ARQUIVO_CORPO: ${{ inputs.arquivo_corpo }}
+        ARQUIVOS_STAGE: ${{ inputs.arquivos }}
+        COMMIT_ATIVO: ${{ inputs.ativo }}
+      run: |
+        git config --global user.name "github-actions[bot]"
+        git config --global user.email "github-actions[bot]@users.noreply.github.com"
+
+        if [ "$COMMIT_ATIVO" = "1" ]; then
+          # shellcheck disable=SC2086
+          git add $ARQUIVOS_STAGE
+        fi
+
+        git diff --staged --quiet && exit 0
+
+        { echo "${TITULO_COMMIT}"; echo; cat "${ARQUIVO_CORPO}"; } > /tmp/commit_msg.txt
+        git commit -F /tmp/commit_msg.txt
+        COMMIT_BOT=$(git rev-parse HEAD)
+
+        # Em caso de corrida com outro push, rebaseia e tenta de novo.
+        # Se o rebase conflitar nos arquivos do bot, a versao desta run e a mais nova.
+        for tentativa in 1 2 3; do
+          if git pull --rebase origin main; then
+            if git push; then
+              exit 0
+            fi
+          else
+            git rebase --abort 2>/dev/null || true
+            git reset --hard origin/main
+            if [ "$COMMIT_ATIVO" = "1" ]; then
+              # shellcheck disable=SC2086
+              git checkout "${COMMIT_BOT}" -- $ARQUIVOS_STAGE
+              # shellcheck disable=SC2086
+              git add $ARQUIVOS_STAGE
+            fi
+            git commit -F /tmp/commit_msg.txt
+          fi
+          sleep 10
+        done
+        exit 1
