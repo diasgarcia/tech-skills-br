@@ -17,17 +17,82 @@ Detalhes praticos descobertos testando o endpoint ao vivo:
 
 from __future__ import annotations
 
+import html as _html
+import json
 import logging
 import re
 from urllib.parse import urlparse
 
-from ..models import Job, normalize, normalize_workplace
+from bs4 import BeautifulSoup
+
+from ..enrichment import CHAVE_DETALHES, CHAVE_DIAGNOSTICO
+from ..models import Job, normalize, normalize_workplace, strip_html
 from .base import JobSource
 
 logger = logging.getLogger(__name__)
 
 API_URL = "https://portal.gupy.io/api/job-search/jobs"
 MAX_LIMIT = 100
+
+
+def parse_gupy_detail(corpo: str, url_final: str = "") -> dict[str, str]:
+    """Extrai descricao e empresa declarada na pagina publica da Gupy.
+
+    Aceita tanto JSON-LD JobPosting quanto o estado SSR `__NEXT_DATA__` de
+    job boards em versao anterior. Ausencia dos blocos conhecidos em 200 e
+    sinalizada com diagnostico, nunca como encerramento definitivo.
+    """
+    soup = BeautifulSoup(corpo, "html.parser")
+    dados: dict[str, str] = {}
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(_html.unescape(script.string or ""))
+        except (ValueError, TypeError):
+            continue
+        if isinstance(data, dict) and data.get("@type") == "JobPosting":
+            descricao = strip_html(data.get("description") or "")
+            if descricao:
+                dados["description"] = descricao
+            org = data.get("hiringOrganization") or {}
+            if isinstance(org, dict):
+                empresa = (org.get("name") or "").strip()
+                if empresa:
+                    dados["company"] = empresa
+            break
+
+    next_data = soup.find("script", id="__NEXT_DATA__")
+    if next_data is not None:
+        try:
+            payload = json.loads(next_data.string or "")
+            job = payload["props"]["pageProps"]["job"]
+        except (KeyError, TypeError, ValueError):
+            job = {}
+        if isinstance(job, dict):
+            if not dados.get("description"):
+                partes = [
+                    strip_html(job.get(campo) or "")
+                    for campo in ("description", "responsibilities", "prerequisites")
+                ]
+                descricao = " ".join(parte for parte in partes if parte).strip()
+                if descricao:
+                    dados["description"] = descricao
+            if not dados.get("company"):
+                career_page = job.get("careerPage") or {}
+                if isinstance(career_page, dict):
+                    empresa = (career_page.get("name") or "").strip()
+                    if empresa:
+                        dados["company"] = empresa
+
+    if not dados:
+        motivo = (
+            "redirecionamento_para_login"
+            if "/candidates/signin" in url_final
+            else "jobposting_ausente"
+        )
+        dados[CHAVE_DIAGNOSTICO] = motivo
+        dados[CHAVE_DETALHES] = f"url_final={url_final}; corpo={len(corpo)} caracteres"
+
+    return dados
 
 # Paginas de carreiras COMPARTILHADAS (holdings): o careerPageName rotula
 # a pagina, nao a empresa. Ex.: Grupo Fertipar -> "Agronegocio". Nesses

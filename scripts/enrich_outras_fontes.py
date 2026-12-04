@@ -32,8 +32,6 @@ serializa os GETs para respeitar o intervalo entre chamadas.
 
 from __future__ import annotations
 
-import html
-import json
 import logging
 import sqlite3
 import sys
@@ -44,21 +42,24 @@ from datetime import date
 from pathlib import Path
 from threading import Lock
 
-from bs4 import BeautifulSoup
-
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from api.database import connect_sqlite, resolve_sqlite_path  # noqa: E402
-from scraper.classifier import default_classifier  # noqa: E402
-from scraper.seniority import default_filter  # noqa: E402
 from api.enrichment_state import EnrichmentStatus, record_attempt  # noqa: E402
 from api.migrations import migrate_connection  # noqa: E402
+from scraper.classifier import default_classifier  # noqa: E402
 from scraper.config import USER_AGENT  # noqa: E402
 from scraper.consolidation import MIN_DATA_CORTE, canonical_company, consolidate_description  # noqa: E402
 from scraper.enrichment import (  # noqa: E402
-    BatchStopped, DetailResult, EnrichmentSummary, StopAwareSession, write_summary,
+    CHAVE_DETALHES,
+    CHAVE_DIAGNOSTICO,
+    BatchStopped,
+    DetailResult,
+    EnrichmentSummary,
+    StopAwareSession,
+    write_summary,
 )
 from scraper.enrichment_queries import (  # noqa: E402
     JANELA_TENTATIVA_DIAS, MIN_DESCRICAO_INFOJOBS, MIN_DESCRICAO_TRAMPOS,
@@ -67,15 +68,26 @@ from scraper.enrichment_queries import (  # noqa: E402
     QUERY_INFOJOBS_PENDENTES, QUERY_TRAMPOS_PENDENTES, QUERY_VAGAS_PENDENTES,
 )
 from scraper.http_client import PoliteSession  # noqa: E402
-from scraper.models import strip_html  # noqa: E402
+from scraper.seniority import default_filter  # noqa: E402
 from scraper.skills import SkillExtractor, default_extractor  # noqa: E402
+from scraper.sources.geekhunter import parse_geekhunter_detail  # noqa: E402
+from scraper.sources.gupy import parse_gupy_detail  # noqa: E402
+from scraper.sources.infojobs import parse_infojobs_detail  # noqa: E402
+from scraper.sources.trampos import DETAIL_API_URL as TRAMPOS_API_URL, parse_trampos_detail  # noqa: E402
+from scraper.sources.vagas_com import parse_vagas_detail  # noqa: E402
 
 logger = logging.getLogger("enrich_outras")
 
-TRAMPOS_API_URL = "https://trampos.co/api/v2/opportunities/{slug}"
-
-CHAVE_DIAGNOSTICO = "_diagnostico"
-CHAVE_DETALHES = "_detalhes"
+__all__ = [
+    "CHAVE_DETALHES",
+    "CHAVE_DIAGNOSTICO",
+    "TRAMPOS_API_URL",
+    "fetch_geekhunter",
+    "fetch_gupy",
+    "fetch_infojobs",
+    "fetch_trampos",
+    "fetch_vagas_com",
+]
 
 
 def fetch_vagas_com(session: PoliteSession, lock: Lock, url: str) -> tuple[str | dict, int | None]:
@@ -84,15 +96,7 @@ def fetch_vagas_com(session: PoliteSession, lock: Lock, url: str) -> tuple[str |
         status = session.last_status_code
     if response is None:
         return "", status
-    soup = BeautifulSoup(response.text, "html.parser")
-    el = soup.select_one("div.job-description__text, div.texto")
-    if el is None:
-        # O portal tambem indica remocao por uma pagina generica. Mantem
-        # o criterio de encerramento sem inventar um codigo HTTP 404.
-        titulo = soup.select_one("title")
-        if titulo and "vagas de emprego para" in titulo.get_text(strip=True).lower():
-            return {CHAVE_DIAGNOSTICO: "pagina_generica_sem_anuncio", "_indisponivel": True}, status
-    return (el.get_text(" ", strip=True) if el else ""), status
+    return parse_vagas_detail(response.text), status
 
 
 def fetch_trampos(session: PoliteSession, lock: Lock, slug: str) -> tuple[str, int | None]:
@@ -102,29 +106,13 @@ def fetch_trampos(session: PoliteSession, lock: Lock, slug: str) -> tuple[str, i
     if response is None:
         return "", status
     try:
-        opp = response.json().get("opportunity") or {}
+        payload = response.json()
     except ValueError:
         return "", status
-    partes: list[str] = []
-    for campo in ("description", "prerequisite", "desirable", "other_info"):
-        valor = opp.get(campo)
-        if isinstance(valor, str) and valor.strip():
-            partes.append(valor.strip())
-        elif isinstance(valor, list):
-            texto = " ".join(str(v) for v in valor if v).strip()
-            if texto:
-                partes.append(texto)
-    return " ".join(partes), status
+    return parse_trampos_detail(payload), status
 
 
 def fetch_gupy(session: PoliteSession, lock: Lock, url: str) -> tuple[dict, int | None]:
-    """Extrai descricao e empresa declarada na pagina publica da Gupy.
-
-    A API global de empregos retorna 404 para vagas ainda publicadas em
-    job boards proprios (como o da Claro). O HTML server-rendered e a fonte
-    usada aqui. Ausencia dos blocos conhecidos em uma resposta 200 e tratada
-    como falha temporaria ou mudanca de layout, nunca como encerramento.
-    """
     with lock:
         response = session.get(url)
         status = session.last_status_code
@@ -132,118 +120,19 @@ def fetch_gupy(session: PoliteSession, lock: Lock, url: str) -> tuple[dict, int 
         return {CHAVE_DIAGNOSTICO: "sem_resposta"}, status
     corpo = response.text or ""
     url_final = str(getattr(response, "url", url) or url)
-    soup = BeautifulSoup(corpo, "html.parser")
-    dados: dict[str, str] = {}
-    for script in soup.find_all("script", type="application/ld+json"):
-        try:
-            data = json.loads(html.unescape(script.string or ""))
-        except (ValueError, TypeError):
-            continue
-        if isinstance(data, dict) and data.get("@type") == "JobPosting":
-            descricao = strip_html(data.get("description") or "")
-            if descricao:
-                dados["description"] = descricao
-            org = data.get("hiringOrganization") or {}
-            if isinstance(org, dict):
-                empresa = (org.get("name") or "").strip()
-                if empresa:
-                    dados["company"] = empresa
-            break
-
-    # Parte dos job boards usa uma versao anterior do front da Gupy. Nela,
-    # nao ha JSON-LD: os campos completos estao no estado SSR do Next.js.
-    next_data = soup.find("script", id="__NEXT_DATA__")
-    if next_data is not None:
-        try:
-            payload = json.loads(next_data.string or "")
-            job = payload["props"]["pageProps"]["job"]
-        except (KeyError, TypeError, ValueError):
-            job = {}
-        if isinstance(job, dict):
-            if not dados.get("description"):
-                partes = [
-                    strip_html(job.get(campo) or "")
-                    for campo in (
-                        "description", "responsibilities", "prerequisites"
-                    )
-                ]
-                descricao = " ".join(parte for parte in partes if parte).strip()
-                if descricao:
-                    dados["description"] = descricao
-            if not dados.get("company"):
-                career_page = job.get("careerPage") or {}
-                if isinstance(career_page, dict):
-                    empresa = (career_page.get("name") or "").strip()
-                    if empresa:
-                        dados["company"] = empresa
-
-    if not dados:
-        motivo = (
-            "redirecionamento_para_login"
-            if "/candidates/signin" in url_final
-            else "jobposting_ausente"
-        )
-        dados[CHAVE_DIAGNOSTICO] = motivo
-        dados[CHAVE_DETALHES] = (
-            f"url_final={url_final}; corpo={len(corpo)} caracteres"
-        )
-
-    return dados, status
+    return parse_gupy_detail(corpo, url_final), status
 
 
 def fetch_geekhunter(session: PoliteSession, lock: Lock, url: str) -> tuple[dict, int | None]:
-    """Busca o detalhe da vaga e extrai do JSON-LD JobPosting.
-
-    O card da listagem so tem snippet; o detalhe (SSR, sem auth) traz um
-    bloco application/ld+json com description completa, hiringOrganization
-    (nome real da empresa) e datePosted (data ISO real).
-    """
     with lock:
         response = session.get(url)
         status = session.last_status_code
     if response is None:
         return {}, status
-    soup = BeautifulSoup(response.text, "html.parser")
-    dados: dict[str, str] = {}
-    encontrou_vaga = False
-    for script in soup.find_all("script", type="application/ld+json"):
-        try:
-            data = json.loads(script.string or "")
-        except (ValueError, TypeError):
-            continue
-        if data.get("@type") != "JobPosting":
-            continue
-        encontrou_vaga = True
-        descricao = strip_html(data.get("description") or "")
-        # O JSON-LD tambem declara a lista curada de skills do portal
-        # ("Angular 8+, AWS, Spring Boot..."); anexa ao texto para o
-        # extrator nao perder nenhuma tecnologia.
-        skills = (data.get("skills") or "").strip()
-        if skills:
-            descricao = f"{descricao} Skills: {skills}."
-        dados["description"] = descricao
-        org = data.get("hiringOrganization") or {}
-        dados["company"] = (org.get("name") or "").strip()
-        dados["published_date"] = (data.get("datePosted") or "")[:10]
-        break
-    # Mantem a decisao legada de indisponibilidade por conteudo, mas
-    # preserva o HTTP real para nao atribuir um 404 ao servidor.
-    if not encontrou_vaga and status == 200:
-        return {CHAVE_DIAGNOSTICO: "pagina_institucional_sem_anuncio", "_indisponivel": True}, status
-    return dados, status
+    return parse_geekhunter_detail(response.text, status=status), status
 
 
 def fetch_infojobs(session: PoliteSession, lock: Lock, url: str) -> tuple[dict, int | None]:
-    """Busca o detalhe da vaga e extrai a descricao completa do painel.
-
-    A listagem so traz teaser de 153 caracteres; o detalhe (SSR, sem auth)
-    tem a descricao inteira em `p.text-break.white-space-pre-line` dentro
-    de `.js_vacancyDataPanels`.
-
-    Resposta 200 sem o painel ou com BODY VAZIO fica pendente. Isso pode
-    ser bloqueio suave ou mudanca temporaria de layout; marcar como 404
-    perderia uma descricao valida. Somente o status HTTP real e repassado.
-    """
     with lock:
         response = session.get(url)
         status = session.last_status_code
@@ -251,34 +140,7 @@ def fetch_infojobs(session: PoliteSession, lock: Lock, url: str) -> tuple[dict, 
         return {CHAVE_DIAGNOSTICO: "sem_resposta"}, status
     corpo = response.text or ""
     url_final = str(getattr(response, "url", url) or url)
-    detalhes = f"url_final={url_final}; corpo={len(corpo)} caracteres"
-    if not corpo.strip():
-        return {
-            CHAVE_DIAGNOSTICO: "resposta_vazia",
-            CHAVE_DETALHES: detalhes,
-        }, status
-    soup = BeautifulSoup(corpo, "html.parser")
-    painel = soup.select_one(".js_vacancyDataPanels")
-    if painel is None:
-        return {
-            CHAVE_DIAGNOSTICO: "painel_da_vaga_ausente",
-            CHAVE_DETALHES: detalhes,
-        }, status
-    el = painel.select_one("p.text-break.white-space-pre-line")
-    if el is None:
-        return {
-            CHAVE_DIAGNOSTICO: "descricao_ausente_no_painel",
-            CHAVE_DETALHES: detalhes,
-        }, status
-    descricao = el.get_text(" ", strip=True)
-    # O painel oficial tambem pode conter uma descricao completa e curta.
-    # Reticencias no fim ainda indicam o teaser incompleto da listagem.
-    if not descricao or descricao.endswith(("...", "…")):
-        return {
-            CHAVE_DIAGNOSTICO: "descricao_curta_ou_truncada",
-            CHAVE_DETALHES: f"{detalhes}; descricao={len(descricao)} caracteres",
-        }, status
-    return {"description": descricao}, status
+    return parse_infojobs_detail(corpo, url_final), status
 
 
 def _fetch_parando(parou: threading.Event, parar_em_429: bool, fetch):

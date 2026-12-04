@@ -356,15 +356,23 @@ def test_dois_429_seguidos_encerram_chamadas_da_sessao(impersonate, max_retries)
 
 
 @pytest.mark.parametrize("impersonate", [None, "chrome"])
-@pytest.mark.parametrize("retry_after", ["82800", formatdate(time.time() + 3600, usegmt=True)])
+@pytest.mark.parametrize(
+    "retry_after",
+    ["82800", "http_date"],
+)
 def test_retry_after_longo_interrompe_sem_espera(impersonate, retry_after, monkeypatch):
+    header_value = (
+        formatdate(time.time() + 3600, usegmt=True)
+        if retry_after == "http_date"
+        else retry_after
+    )
     sleep = MagicMock()
     monkeypatch.setattr(time, "sleep", sleep)
     with PoliteSession(
         user_agent="t", delay_seconds=0, backoff_factor=0, max_retries=3, impersonate=impersonate,
     ) as session:
         session.session.get = MagicMock(return_value=MagicMock(
-            status_code=429, headers={"Retry-After": retry_after}, text="limite",
+            status_code=429, headers={"Retry-After": header_value}, text="limite",
         ))
 
         result = session.get("https://example.com/job")

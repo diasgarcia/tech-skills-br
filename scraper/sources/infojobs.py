@@ -48,6 +48,7 @@ import yaml
 from bs4 import BeautifulSoup
 
 from ..config import RULES_DIR
+from ..enrichment import CHAVE_DETALHES, CHAVE_DIAGNOSTICO
 from ..models import Job, normalize_workplace
 from .base import JobSource
 
@@ -55,6 +56,27 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = "https://www.infojobs.com.br"
 SEARCH_URL = f"{BASE_URL}/vagas-de-emprego.aspx"
+
+
+def parse_infojobs_detail(corpo: str, url_final: str = "") -> dict[str, str]:
+    """Extrai a descricao completa do painel de detalhe do InfoJobs."""
+    detalhes = f"url_final={url_final}; corpo={len(corpo)} caracteres"
+    if not corpo.strip():
+        return {CHAVE_DIAGNOSTICO: "resposta_vazia", CHAVE_DETALHES: detalhes}
+    soup = BeautifulSoup(corpo, "html.parser")
+    painel = soup.select_one(".js_vacancyDataPanels")
+    if painel is None:
+        return {CHAVE_DIAGNOSTICO: "painel_da_vaga_ausente", CHAVE_DETALHES: detalhes}
+    el = painel.select_one("p.text-break.white-space-pre-line")
+    if el is None:
+        return {CHAVE_DIAGNOSTICO: "descricao_ausente_no_painel", CHAVE_DETALHES: detalhes}
+    descricao = el.get_text(" ", strip=True)
+    if not descricao or descricao.endswith(("...", "…")):
+        return {
+            CHAVE_DIAGNOSTICO: "descricao_curta_ou_truncada",
+            CHAVE_DETALHES: f"{detalhes}; descricao={len(descricao)} caracteres",
+        }
+    return {"description": descricao}
 
 # As buscas textuais de junior ganham o recorte de area nativo do portal:
 # sem ele, termos como "assistente de ti" devolvem ruido de outras areas.

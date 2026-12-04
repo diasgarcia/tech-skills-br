@@ -22,6 +22,7 @@ import re
 
 from bs4 import BeautifulSoup
 
+from ..enrichment import CHAVE_DIAGNOSTICO, CHAVE_INDISPONIVEL
 from ..models import NAO_INFORMADO, REMOTO, Job, normalize
 from .base import JobSource
 
@@ -29,6 +30,22 @@ logger = logging.getLogger(__name__)
 
 BASE_URL = "https://www.vagas.com.br"
 _WS_RE = re.compile(r"\s+")
+
+
+def parse_vagas_detail(html: str) -> str | dict[str, object]:
+    """Extrai a descricao completa da pagina de detalhe do Vagas.com."""
+    soup = BeautifulSoup(html, "html.parser")
+    el = soup.select_one("div.job-description__text, div.texto")
+    if el is None:
+        # O portal tambem indica remocao por uma pagina generica. Mantem
+        # o criterio de encerramento sem inventar um codigo HTTP 404.
+        titulo = soup.select_one("title")
+        if titulo and "vagas de emprego para" in titulo.get_text(strip=True).lower():
+            return {
+                CHAVE_DIAGNOSTICO: "pagina_generica_sem_anuncio",
+                CHAVE_INDISPONIVEL: True,
+            }
+    return el.get_text(" ", strip=True) if el else ""
 
 
 def slugify_term(term: str) -> str:
