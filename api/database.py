@@ -1,31 +1,31 @@
-"""Conexao e sessao do SQLAlchemy.
+"""Conexao e inicializacao da base SQLite.
 
-O projeto usa SQLite. A escolha do arquivo e so de configuracao, nesta ordem
-de precedencia:
+A escolha do arquivo segue esta ordem de precedencia:
 
     1. o destino passado no argumento (usado pelo importador e pelos testes)
     2. a variavel de ambiente DATABASE_URL -- caminho ou URL sqlite
     3. a variavel de ambiente VAGAS_DB      -- caminho de arquivo SQLite
     4. o padrao: data/vagas.db
-
-Sem nenhuma variavel definida, o comportamento e exatamente o de antes: SQLite
-em `data/vagas.db`.
 """
 
 from __future__ import annotations
 
-import os
-import sqlite3
-from contextlib import contextmanager
 from collections.abc import Iterator
+from contextlib import closing, contextmanager
+import os
 from pathlib import Path
-
-from sqlalchemy import create_engine, event
-from sqlalchemy.engine import make_url
-from sqlalchemy.orm import DeclarativeBase, Session
+import sqlite3
+from urllib.parse import urlsplit, urlunsplit
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DB_PATH = PROJECT_ROOT / "data" / "vagas.db"
+SCHEMA_PATH = Path(__file__).resolve().parent / "schema.sql"
+_DROP_TABLES_SQL = (
+    "DROP TABLE IF EXISTS vaga_tecnologia;"
+    "DROP TABLE IF EXISTS coleta_execucoes;"
+    "DROP TABLE IF EXISTS vagas;"
+    "DROP TABLE IF EXISTS tecnologias;"
+)
 
 
 def _como_url(destino: str | Path) -> str:
@@ -52,87 +52,94 @@ def database_url(destino: str | Path | None = None) -> str:
 def url_sem_senha(url: str) -> str:
     """URL segura para log: esconde a senha, se houver alguma na URL."""
     try:
-        return make_url(url).render_as_string(hide_password=True)
+        parts = urlsplit(url)
+        if parts.password is None:
+            return url
+        host = parts.hostname or ""
+        if ":" in host and not host.startswith("["):
+            host = f"[{host}]"
+        auth = f"{parts.username}:***" if parts.username else "***"
+        port = f":{parts.port}" if parts.port is not None else ""
+        return urlunsplit((parts.scheme, f"{auth}@{host}{port}", parts.path, parts.query, parts.fragment))
     except Exception:  # pragma: no cover - URL malformada nao deve derrubar log
         return url
 
 
 def resolve_sqlite_path(db_path: str | Path | None = None) -> Path | str:
-    """Resolve o mesmo destino para SQLAlchemy e comandos sqlite3."""
-    url = make_url(database_url(db_path))
-    if url.get_backend_name() != "sqlite":
+    """Resolve o caminho SQLite a partir de caminho ou URL sqlite."""
+    url = database_url(db_path)
+    if "://" not in url:
+        return Path(url).resolve()
+    scheme, _, rest = url.partition("://")
+    backend = scheme.split("+", 1)[0].lower()
+    if backend != "sqlite":
         raise ValueError("Este comando requer um banco SQLite.")
-    if url.query:
+    if "?" in rest:
         raise ValueError("Use uma URL SQLite sem parametros ou um caminho de arquivo.")
-    if url.database in (None, "", ":memory:"):
+    if rest in ("", "/", "/:memory:", ":memory:"):
         return ":memory:"
-    return Path(url.database).resolve()
+    if not rest.startswith("/"):
+        raise ValueError("URL SQLite invalida.")
+    raw_path = rest[1:]
+    if raw_path in ("", ":memory:"):
+        return ":memory:"
+    return Path(raw_path).resolve()
 
 
 def connect_sqlite(
-    db_path: str | Path | None = None, *, read_only: bool = False,
+    db_path: str | Path | None = None,
+    *,
+    read_only: bool = False,
+    create: bool = False,
 ) -> sqlite3.Connection:
-    """Abre uma base existente; comandos de manutencao nao criam bases vazias."""
+    """Abre uma conexao SQLite com chaves estrangeiras ativas.
+
+    Por padrao (`create=False`), exige base existente para que comandos de
+    leitura e manutencao nunca criem bancos vazios por acidente.
+    """
+    if read_only and create:
+        raise ValueError("Nao e possivel combinar read_only=True com create=True.")
     path = resolve_sqlite_path(db_path)
     if path == ":memory:":
         if read_only:
             raise ValueError("Uma base em memoria nao pode ser aberta para leitura existente.")
         conn = sqlite3.connect(":memory:")
     else:
-        mode = "ro" if read_only else "rw"
+        if create:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            mode = "rwc"
+        else:
+            mode = "ro" if read_only else "rw"
         conn = sqlite3.connect(f"{path.as_uri()}?mode={mode}", uri=True)
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
 
 
-class Base(DeclarativeBase):
-    pass
-
-
 @contextmanager
-def read_session(db_path: str | Path | None = None) -> Iterator[Session]:
-    """Sessao de exportacao: somente leitura, base existente e conexao fechada."""
+def read_connection(db_path: str | Path | None = None) -> Iterator[sqlite3.Connection]:
+    """Conexao somente leitura com row_factory dict-like e fechamento garantido."""
+    conn = connect_sqlite(db_path, read_only=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def init_db(db_path: str | Path | None = None, *, recreate: bool = False) -> Path | str:
+    """Cria o banco SQLite (se ausente) aplicando `api/schema.sql`."""
+    from api.migrations import SCHEMA_VERSION
+
     path = resolve_sqlite_path(db_path)
-    engine = create_engine("sqlite://", creator=lambda: connect_sqlite(path, read_only=True))
-    try:
-        with Session(engine) as session:
-            yield session
-    finally:
-        engine.dispose()
-
-
-def make_engine(destino: str | Path | None = None):
-    url = database_url(destino)
-    opcoes: dict = {"future": True}
-
-    if url.startswith("sqlite"):
-        opcoes["connect_args"] = {"check_same_thread": False}
-    bind = create_engine(url, **opcoes)
-    if bind.dialect.name == "sqlite":
-        caminho = resolve_sqlite_path(destino)
-
-        @event.listens_for(bind, "do_connect")
-        def preparar_diretorio(dialect, connection_record, args, kwargs):
-            if caminho != ":memory:":
-                caminho.parent.mkdir(parents=True, exist_ok=True)
-
-        @event.listens_for(bind, "connect")
-        def ativar_chaves_estrangeiras(connection, connection_record):
-            connection.execute("PRAGMA foreign_keys = ON")
-
-    return bind
-
-
-def init_db(bind=None, *, db_path: str | Path | None = None) -> None:
-    from api import models  # noqa: F401 - registra as tabelas sem criar banco no import
-
-    if bind is not None and db_path is not None:
-        raise ValueError("Informe bind ou db_path, nao ambos.")
-    if bind is not None:
-        Base.metadata.create_all(bind=bind)
-        return
-    owned_engine = make_engine(db_path)
-    try:
-        Base.metadata.create_all(bind=owned_engine)
-    finally:
-        owned_engine.dispose()
+    schema_sql = SCHEMA_PATH.read_text(encoding="utf-8")
+    with closing(connect_sqlite(db_path, create=True)) as conn:
+        if recreate:
+            conn.execute("PRAGMA foreign_keys = OFF")
+            conn.executescript(_DROP_TABLES_SQL)
+            conn.execute("PRAGMA foreign_keys = ON")
+        conn.executescript(schema_sql)
+        current_version = conn.execute("PRAGMA user_version").fetchone()[0]
+        if current_version == 0:
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        conn.commit()
+    return path

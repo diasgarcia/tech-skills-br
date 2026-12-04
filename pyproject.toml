@@ -27,6 +27,7 @@ exclude = ["api.web*"]
 
 [tool.setuptools.package-data]
 scraper = ["rules/*.yml"]
+api = ["schema.sql"]
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}
