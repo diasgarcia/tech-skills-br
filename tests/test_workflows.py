@@ -32,6 +32,7 @@ def test_workflows_usam_actions_compativeis_com_node_24():
     assert "actions/setup-python@v5" not in content
     assert "actions/setup-node@v4" not in content
     assert "actions/upload-artifact@v4" not in content
+    assert "actions/download-artifact@v4" not in content
     assert "actions/upload-pages-artifact@v3" not in content
     assert "actions/deploy-pages@v4" not in content
     assert "actions/configure-pages@v5" not in content
@@ -193,3 +194,34 @@ def test_verificacao_pages_nao_mascara_falhas(tmp_path, expected, current, gh_st
 
     assert completed.returncode == result, completed.stderr
     assert (output_path.read_text(encoding="utf-8") if output_path.exists() else "") == output
+
+
+def test_coleta_diaria_separa_coleta_e_enriquecimento_em_runners_distintos():
+    payload = yaml.safe_load((WORKFLOW_DIR / "daily_scraper.yml").read_text(encoding="utf-8"))
+    jobs = payload["jobs"]
+    collect = jobs["collect"]
+    consolidation_job = jobs["scrape-and-update"]
+
+    assert consolidation_job["needs"] == "collect"
+    assert collect["concurrency"] == {"group": "vagas-collect", "cancel-in-progress": False}
+    assert collect["permissions"] == {"contents": "read"}
+
+    collect_step = next(step for step in collect["steps"] if step.get("id") == "collect")
+    assert "--state-db data/vagas.db" in collect_step["run"]
+    assert any(step.get("uses") == "actions/upload-artifact@v7" for step in collect["steps"])
+    assert any(step.get("uses") == "actions/download-artifact@v8" for step in consolidation_job["steps"])
+
+    consolidation_step = next(
+        step for step in consolidation_job["steps"] if step.get("id") == "consolidation"
+    )
+    assert "scripts/enrich_descriptions.py --limit 40 --delay 2.0" in consolidation_step["run"]
+
+
+def test_enriquecimento_manual_expoe_limite_e_delay_opcionais():
+    payload = yaml.safe_load((WORKFLOW_DIR / "enrich_manual.yml").read_text(encoding="utf-8"))
+    triggers = payload.get("on") or payload.get(True)
+    inputs = triggers["workflow_dispatch"]["inputs"]
+
+    assert "limite_linkedin" in inputs
+    assert "delay_linkedin" in inputs
+    assert inputs["delay_linkedin"]["default"] == "2.0"

@@ -31,35 +31,36 @@ on:
         type: string
 
 jobs:
-  scrape-and-update:
-    name: Mineracao e Consolidacao de Vagas
-    # Libera o banco ao terminar este job, mesmo se o Pages ficar esperando.
+  collect:
+    name: Coleta de Vagas nos Portais
+    # Separa a coleta do enriquecimento em runners/IPs distintos e evita
+    # segurar a trava do banco (`vagas-snapshot-latest`) durante a varredura.
     concurrency:
-      group: vagas-snapshot-latest
+      group: vagas-collect
       cancel-in-progress: false
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 120
 
     permissions:
-      contents: write  # Permite que o bot do GitHub commite as novas vagas
-      pages: write     # Necessario para o artefato do Pages
-      id-token: write
+      contents: read
 
     env:
       GH_TOKEN: ${{ github.token }}
 
     outputs:
-      snapshot_id: ${{ steps.consolidation.outputs.snapshot_id }}
-      has_source_errors: ${{ steps.consolidation.outputs.has_source_errors }}
-      failed_sources: ${{ steps.consolidation.outputs.failed_sources }}
+      brutas: ${{ steps.collect.outputs.brutas }}
+      elegiveis: ${{ steps.collect.outputs.elegiveis }}
+      data_hoje: ${{ steps.round_date.outputs.DATA_HOJE }}
+      dia_resumo: ${{ steps.round_date.outputs.DIA_RESUMO }}
 
     steps:
     - name: 1. Baixar repositorio
       uses: actions/checkout@v7
 
     - name: 2. Registrar data da rodada
+      id: round_date
       run: |
-        TZ=America/Sao_Paulo date +'DATA_HOJE=%d/%m/%Y%nDIA_RESUMO=%Y-%m-%d' >> "$GITHUB_ENV"
+        TZ=America/Sao_Paulo date +'DATA_HOJE=%d/%m/%Y%nDIA_RESUMO=%Y-%m-%d' >> "$GITHUB_OUTPUT"
 
     - name: 3. Configurar Python 3.12
       uses: actions/setup-python@v7
@@ -72,8 +73,16 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt
 
+    - name: 5. Baixar snapshot de referencia para planejamento incremental do LinkedIn
+      run: |
+        if ! python scripts/release_snapshot.py download --allow-legacy; then
+          echo "::warning title=Snapshot de referencia indisponivel::Seguindo com janela padrao de 24h no LinkedIn."
+        fi
+      env:
+        PYTHONPATH: .
 
-    - name: 5. Coletar todas as fontes (limite natural de paginacao de cada uma)
+    - name: 6. Coletar todas as fontes (limite natural de paginacao de cada uma)
+      id: collect
       run: |
         set -o pipefail
         # tee em vez de capturar em variavel: o log aparece ao vivo no
@@ -83,16 +92,88 @@ jobs:
         # Vagas.com e Solides 2.0s; demais 1.0s - medido em 05/09, ver a
         # wiki "Limites e Bloqueios"). A CLI so passa o teto de paginas.
         FLAGS="--max-pages 200 --no-enrich --quality-gate"
+        if [ -f data/vagas.db ]; then
+          FLAGS="$FLAGS --state-db data/vagas.db"
+        fi
         if [ -n "${{ github.event.inputs.fontes }}" ]; then
           FLAGS="$FLAGS --sources ${{ github.event.inputs.fontes }}"
         fi
         python main.py $FLAGS 2>&1 | tee /tmp/coleta.log
-        echo "BRUTAS=$(grep -oP 'Total bruto: \K[0-9]+' /tmp/coleta.log | tail -1)" >> "$GITHUB_ENV"
-        echo "ELEGIVEIS=$(grep -oP 'RANKING DE AREAS -- \K[0-9]+' /tmp/coleta.log | tail -1)" >> "$GITHUB_ENV"
+        echo "brutas=$(grep -oP 'Total bruto: \K[0-9]+' /tmp/coleta.log | tail -1)" >> "$GITHUB_OUTPUT"
+        echo "elegiveis=$(grep -oP 'RANKING DE AREAS -- \K[0-9]+' /tmp/coleta.log | tail -1)" >> "$GITHUB_OUTPUT"
       env:
         PYTHONPATH: .
 
-    - name: 6. Carregar historico, consolidar novas vagas e atualizar snapshot
+    - name: 7. Enviar artefato da coleta para consolidacao
+      uses: actions/upload-artifact@v7
+      with:
+        name: coleta-rodada-${{ github.run_id }}
+        path: |
+          output/vagas_*.csv
+          output/collection_metrics.json
+        retention-days: 1
+        if-no-files-found: error
+
+    - name: Preservar dados da coleta em caso de falha
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: recuperacao-coleta-bruta-${{ github.run_id }}
+        path: |
+          output/*.csv
+          output/collection_metrics.json
+        retention-days: 7
+        if-no-files-found: warn
+
+  scrape-and-update:
+    name: Consolidacao, Enriquecimento e Publicacao
+    needs: collect
+    # Libera o banco ao terminar este job, mesmo se o Pages ficar esperando.
+    concurrency:
+      group: vagas-snapshot-latest
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    permissions:
+      contents: write  # Permite que o bot do GitHub commite as novas vagas
+      pages: write     # Necessario para o artefato do Pages
+      id-token: write
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DATA_HOJE: ${{ needs.collect.outputs.data_hoje }}
+      DIA_RESUMO: ${{ needs.collect.outputs.dia_resumo }}
+      BRUTAS: ${{ needs.collect.outputs.brutas }}
+      ELEGIVEIS: ${{ needs.collect.outputs.elegiveis }}
+
+    outputs:
+      snapshot_id: ${{ steps.consolidation.outputs.snapshot_id }}
+      has_source_errors: ${{ steps.consolidation.outputs.has_source_errors }}
+      failed_sources: ${{ steps.consolidation.outputs.failed_sources }}
+
+    steps:
+    - name: 1. Baixar repositorio
+      uses: actions/checkout@v7
+
+    - name: 2. Configurar Python 3.12
+      uses: actions/setup-python@v7
+      with:
+        python-version: "3.12"
+        cache: 'pip'
+
+    - name: 3. Instalar dependencias
+      run: |
+        python -m pip install --upgrade pip
+        pip install -r requirements.txt
+
+    - name: 4. Baixar artefato da coleta
+      uses: actions/download-artifact@v8
+      with:
+        name: coleta-rodada-${{ github.run_id }}
+        path: output
+
+    - name: 5. Carregar historico, consolidar novas vagas e atualizar snapshot
       id: consolidation
       run: |
         set -o pipefail
@@ -110,7 +191,8 @@ jobs:
         echo "ATUALIZADAS=${ATUALIZADAS:-0}" >> "$GITHUB_ENV"
         HASH_ANTES=$(sha256sum data/vagas.db | cut -d' ' -f1)
         python -u scripts/enrich_outras_fontes.py --summary-json data/enrich-outras.json 2>&1 | tee /tmp/enrich.log
-        python -u scripts/enrich_descriptions.py --summary-json data/enrich-linkedin.json 2>&1 | tee -a /tmp/enrich.log
+        # Roda neste runner (IP distinto da coleta) com lote limitado e ritmo mais suave.
+        python -u scripts/enrich_descriptions.py --limit 40 --delay 2.0 --summary-json data/enrich-linkedin.json 2>&1 | tee -a /tmp/enrich.log
         {
           echo "## Diagnostico do enriquecimento"
           echo

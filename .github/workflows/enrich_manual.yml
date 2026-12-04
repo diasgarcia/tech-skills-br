@@ -6,6 +6,17 @@ on:
   # diaria: busca descricoes vazias, sinteticas ou truncadas (500 chars)
   # e re-extrai skills e areas.
   workflow_dispatch:
+    inputs:
+      limite_linkedin:
+        description: 'Limite de vagas do LinkedIn nesta rodada (vazio = sem limite)'
+        required: false
+        default: ''
+        type: string
+      delay_linkedin:
+        description: 'Intervalo em segundos entre chamadas ao LinkedIn'
+        required: false
+        default: '2.0'
+        type: string
 
 jobs:
   enrich:
@@ -49,7 +60,11 @@ jobs:
     - name: 5. Enriquecer descricoes pendentes
       run: |
         python -u scripts/enrich_outras_fontes.py --summary-json data/enrich-outras.json 2>&1 | tee /tmp/enrich.log
-        python -u scripts/enrich_descriptions.py --summary-json data/enrich-linkedin.json 2>&1 | tee -a /tmp/enrich.log
+        ENRICH_ARGS=(--delay "$DELAY_LINKEDIN" --summary-json data/enrich-linkedin.json)
+        if [ -n "$LIMITE_LINKEDIN" ]; then
+          ENRICH_ARGS+=(--limit "$LIMITE_LINKEDIN")
+        fi
+        python -u scripts/enrich_descriptions.py "${ENRICH_ARGS[@]}" 2>&1 | tee -a /tmp/enrich.log
         {
           echo "## Diagnostico do enriquecimento"
           echo
@@ -59,6 +74,8 @@ jobs:
         } >> "$GITHUB_STEP_SUMMARY"
       env:
         PYTHONPATH: .
+        LIMITE_LINKEDIN: ${{ github.event.inputs.limite_linkedin }}
+        DELAY_LINKEDIN: ${{ github.event.inputs.delay_linkedin || '2.0' }}
 
     - name: 6. Reclassificar areas pendentes
       run: |

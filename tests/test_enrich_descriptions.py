@@ -3,8 +3,11 @@
 from contextlib import closing
 import sqlite3
 
+import pytest
+
+from api.database import init_db
 from scraper.classifier import default_classifier
-from scripts.enrich_descriptions import QUERY_PENDENTES
+from scripts.enrich_descriptions import QUERY_PENDENTES, enrich_linkedin_jobs
 
 
 def test_query_pendentes_ignora_a_janela_de_dias():
@@ -47,3 +50,62 @@ def test_descricao_enriquecida_confirma_contexto_fora_de_ti():
     )
 
     assert result is False
+
+
+def test_enriquecimento_prioriza_nunca_tentadas_e_rotaciona_falhas_anteriores(tmp_path, monkeypatch):
+    db_path = tmp_path / "vagas.db"
+    init_db(db_path=db_path)
+    with closing(sqlite3.connect(db_path)) as conn:
+        conn.executemany(
+            """
+            INSERT INTO vagas (
+                id, source, external_id, title, area, description,
+                enrich_encerrada, enrichment_attempted_at
+            ) VALUES (?, 'linkedin', ?, ?, 'Backend', '', 0, ?)
+            """,
+            [
+                (1, "falha-recente", "Dev Jr 1", "2026-12-03 18:00:00"),
+                (2, "falha-antiga", "Dev Jr 2", "2026-12-01 09:00:00"),
+                (3, "nova-antiga", "Dev Jr 3", None),
+                (4, "nova-mais-recente", "Dev Jr 4", None),
+            ],
+        )
+        conn.commit()
+
+    order: list[str] = []
+    seen_delays: list[float] = []
+
+    class FakeResponse:
+        def __init__(self, text):
+            self.text = text
+
+    class FakeSession:
+        def __init__(self, *args, delay_seconds=1.0, **kwargs):
+            seen_delays.append(delay_seconds)
+            self.last_status_code = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url):
+            order.append(url.rsplit("/", 1)[-1])
+            return FakeResponse(
+                '<div class="show-more-less-html__markup">'
+                "Vaga para Desenvolvedor Backend Junior com Python e SQL em equipe de tecnologia."
+                "</div>"
+            )
+
+    monkeypatch.setattr("scripts.enrich_descriptions.PoliteSession", FakeSession)
+
+    summary = enrich_linkedin_jobs(limit=3, max_workers=1, db_path=db_path, delay_seconds=2.5)
+
+    assert summary.selected == 3
+    assert summary.enriched == 3
+    assert order == ["nova-mais-recente", "nova-antiga", "falha-antiga"]
+    assert seen_delays == [2.5]
+
+    with pytest.raises(ValueError, match="delay"):
+        enrich_linkedin_jobs(db_path=db_path, delay_seconds=-1.0)

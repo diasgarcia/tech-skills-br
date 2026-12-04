@@ -29,9 +29,9 @@ A rodada padrão consulta dez fontes: Gupy, LinkedIn, Vagas.com, trampos.co,
 Sólides, GeekHunter, InfoJobs, Abler, Recrutei e Jobbol. Os termos e filtros
 nativos ficam em `scraper/rules/coletores.yml`.
 
-LinkedIn limita a busca às últimas 24 horas e pede ordem pelas mais recentes.
-Sua lista `linkedin.termos_excluidos` omite `analista de integracoes junior`,
-mantendo `analista de integracao junior`. A lista global das outras fontes não muda.
+LinkedIn consulta a janela dinâmica de 8h, 12h ou 24h (`f_TPR`) com ordenação pelas mais recentes: quando o fluxo passa `--state-db`, rodadas seguintes a uma coleta saudável usam 8h (até 6,5h depois) ou 12h (até 10,5h depois); após qualquer erro, anomalia de volume ou intervalo noturno, a janela volta automaticamente para 24 horas e prioriza os termos não concluídos (`unfetched_terms`). A busca também para antecipadamente a paginação de um termo após duas páginas seguidas cujas vagas elegíveis já estejam no banco.
+Sua lista `linkedin.termos_excluidos` omite `analista de integracoes junior`, mantendo `analista de integracao junior`, e `linkedin.grupos_or` combina sinônimos e nichos de menor volume em consultas booleanas `OR` (preservando os sinais de `validacao_de_termos` pela união dos membros). A lista global das outras fontes não muda.
+No workflow `daily_scraper.yml`, a coleta (`collect`) roda em um runner próprio e entrega os CSVs e métricas por artefato ao job `scrape-and-update`, que executa consolidação e enriquecimento do LinkedIn (`--limit 40 --delay 2.0`) em outro runner/IP.
 InfoJobs usa os últimos três dias. Abler e Recrutei usam a recência do sitemap
 no modo diário. Essas janelas, os termos e os tetos de paginação limitam a
 cobertura; não garantem observar todos os anúncios.
