@@ -90,6 +90,71 @@ termos:
 linkedin:
   termos_excluidos:
     - analista de integracoes junior
+  # Consultas booleanas (OR/AND em maiusculas) aplicadas somente no LinkedIn
+  # quando 2+ termos do grupo estao ativos na rodada. Termos amplos de alto
+  # volume (desenvolvedor/programador/frontend/backend/fullstack/dados/estagio
+  # geral) ficam separados para nao arriscar o teto de ~1.000 resultados/24h.
+  # Grupos de nicho juntam apenas termos com validacao_de_termos entre si,
+  # preservando a uniao exata dos sinais de validacao.
+  grupos_or:
+    - consulta: '("desenvolvedor ia" OR "engenheiro de ia" OR "inteligencia artificial") AND junior'
+      termos:
+        - desenvolvedor ia junior
+        - engenheiro de ia junior
+        - inteligencia artificial junior
+    - consulta: '(qa OR "analista de testes") AND junior'
+      termos:
+        - qa junior
+        - analista de testes junior
+    - consulta: '(devops OR cloud) AND junior'
+      termos:
+        - devops junior
+        - cloud junior
+    - consulta: '("analista de infraestrutura" OR "analista de redes") AND junior'
+      termos:
+        - analista de infraestrutura junior
+        - analista de redes junior
+    - consulta: '("analista de seguranca" OR "seguranca da informacao" OR cybersecurity) AND junior'
+      termos:
+        - analista de seguranca junior
+        - seguranca da informacao junior
+        - cybersecurity junior
+    - consulta: '(dba OR "analista de rpa" OR mainframe OR embarcados) AND junior'
+      termos:
+        - dba junior
+        - analista de rpa junior
+        - mainframe junior
+        - embarcados junior
+    - consulta: '("analista de telecom" OR "desenvolvedor de jogos") AND junior'
+      termos:
+        - analista de telecom junior
+        - desenvolvedor de jogos junior
+    - consulta: '("suporte aplicacoes" OR "analista de integracao") AND junior'
+      termos:
+        - suporte aplicacoes junior
+        - analista de integracao junior
+    - consulta: '("suporte tecnico" OR "analista de suporte") AND junior'
+      termos:
+        - suporte tecnico junior
+        - analista de suporte junior
+    - consulta: '"assistente de ti" OR "auxiliar de ti" OR "tecnico de informatica"'
+      termos:
+        - assistente de ti
+        - auxiliar de ti
+        - tecnico de informatica
+    - consulta: 'estagio AND (ia OR "inteligencia artificial")'
+      termos:
+        - estagio ia
+        - estagio inteligencia artificial
+    - consulta: 'estagio AND (suporte OR redes OR seguranca)'
+      termos:
+        - estagio suporte
+        - estagio redes
+        - estagio seguranca
+    - consulta: 'trainee AND (tecnologia OR ti)'
+      termos:
+        - trainee tecnologia
+        - trainee ti
 
 # Alguns portais, em especial o LinkedIn, tratam buscas especificas como uma
 # sugestao e devolvem cargos sem relacao com o termo. Para estas funcoes, o
