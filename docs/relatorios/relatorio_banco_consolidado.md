@@ -1,6 +1,6 @@
 # Relatório Consolidado da Base de Vagas (13615 vagas)
 
-- **Data de geração:** 03/12/2026 20:05 (Brasília)
+- **Data de geração:** 03/12/2026 21:25 (Brasília)
 - **Período coberto:** 01/01/2026 até 03/12/2026
 - **Total de vagas consolidadas:** 13615
 - **Vagas novas no dia (03/12/2026, Brasília):** 122
