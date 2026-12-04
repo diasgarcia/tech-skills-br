@@ -11,20 +11,18 @@ Gera os endpoints estaticos JSON que alimentam o site e funcionam como uma API p
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
+from datetime import UTC, date, datetime, timedelta, timezone
 import json
 import logging
-import sys
-from datetime import datetime, timedelta, timezone, UTC
 from pathlib import Path
+import sys
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 if str(ROOT_DIR) not in sys.path:
     sys.path.insert(0, str(ROOT_DIR))
 
-from sqlalchemy import func, inspect, select
-
-from api.database import read_session
-from api.models import ColetaExecucao, Tecnologia, Vaga, vaga_tecnologia
+from api.database import read_connection
 from scraper.models import normalize_location
 
 PAGES_API_DIR = ROOT_DIR / "api" / "web"
@@ -35,6 +33,17 @@ logger = logging.getLogger(__name__)
 def percentual(quantidade: int, base: int) -> float:
     """Protege a divisão sem alterar a quantidade publicada."""
     return round(100.0 * quantidade / base, 1) if base else 0.0
+
+
+def _parse_iso_date(raw: str | date | None) -> date | None:
+    if not raw:
+        return None
+    if isinstance(raw, date):
+        return raw
+    try:
+        return date.fromisoformat(str(raw)[:10])
+    except ValueError:
+        return None
 
 
 def export_all_pages_data(
@@ -56,24 +65,27 @@ def export_all_pages_data(
 
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    with read_session(db_path) as db:
-        total_vagas = db.scalar(select(func.count(Vaga.id))) or 0
+    with read_connection(db_path) as conn:
+        total_vagas = conn.execute("SELECT COUNT(id) FROM vagas").fetchone()[0] or 0
 
         if total_vagas == 0:
             logger.warning("Nenhuma vaga encontrada no banco para exportar.")
 
         ultima_coleta = None
         estado_frescor = "sem_historico"
-        if inspect(db.get_bind()).has_table(ColetaExecucao.__tablename__):
-            execucao = db.scalar(
-                select(ColetaExecucao)
-                .where(ColetaExecucao.status.in_(("ok", "warning")))
-                .where(ColetaExecucao.escopo_completo.is_(True))
-                .order_by(ColetaExecucao.coletada_em.desc())
-                .limit(1)
-            )
-            if execucao is not None:
-                coleta_utc = execucao.coletada_em
+        has_execucoes = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'coleta_execucoes'"
+        ).fetchone()
+        if has_execucoes:
+            row = conn.execute(
+                """
+                SELECT coletada_em FROM coleta_execucoes
+                WHERE status IN ('ok', 'warning') AND escopo_completo = 1
+                ORDER BY coletada_em DESC LIMIT 1
+                """
+            ).fetchone()
+            if row is not None and row[0]:
+                coleta_utc = datetime.fromisoformat(str(row[0]))
                 if coleta_utc.tzinfo is None:
                     coleta_utc = coleta_utc.replace(tzinfo=UTC)
                 else:
@@ -82,23 +94,19 @@ def export_all_pages_data(
                 horas = (gerado_em - coleta_utc).total_seconds() / 3600
                 estado_frescor = "em_dia" if horas <= 24 else "atrasado"
 
+        total_empresas = conn.execute(
+            "SELECT COUNT(DISTINCT company) FROM vagas WHERE company IS NOT NULL"
+        ).fetchone()[0] or 0
 
-        total_empresas = db.scalar(
-            select(func.count(func.distinct(Vaga.company))).where(Vaga.company.isnot(None))
-        ) or 0
+        min_raw, max_raw = conn.execute(
+            "SELECT MIN(published_date), MAX(published_date) FROM vagas WHERE published_date IS NOT NULL"
+        ).fetchone()
+        data_min = _parse_iso_date(min_raw)
+        data_max = _parse_iso_date(max_raw)
 
-        data_min = db.scalar(
-            select(func.min(Vaga.published_date)).where(Vaga.published_date.isnot(None))
-        )
-        data_max = db.scalar(
-            select(func.max(Vaga.published_date)).where(Vaga.published_date.isnot(None))
-        )
-
-        area_rows = db.execute(
-            select(Vaga.area, func.count(Vaga.id))
-            .group_by(Vaga.area)
-            .order_by(func.count(Vaga.id).desc())
-        ).all()
+        area_rows = conn.execute(
+            "SELECT area, COUNT(id) AS total FROM vagas GROUP BY area ORDER BY total DESC"
+        ).fetchall()
         areas_payload = [
             {
                 "area": a,
@@ -109,25 +117,19 @@ def export_all_pages_data(
         ]
 
         # Todo o vocabulario, inclusive tecnologias sem nenhuma mencao.
-        tech_rows = db.execute(
-            select(
-                Tecnologia.nome,
-                Tecnologia.grupo,
-                func.count(vaga_tecnologia.c.vaga_id).label("total_vagas")
-            )
-            .outerjoin(
-                vaga_tecnologia,
-                Tecnologia.id == vaga_tecnologia.c.tecnologia_id,
-            )
-            .group_by(Tecnologia.id, Tecnologia.nome, Tecnologia.grupo)
-            .order_by(
-                func.count(vaga_tecnologia.c.vaga_id).desc(), Tecnologia.nome
-            )
-        ).all()
+        tech_rows = conn.execute(
+            """
+            SELECT t.nome, t.grupo, COUNT(vt.vaga_id) AS total_vagas
+            FROM tecnologias t
+            LEFT JOIN vaga_tecnologia vt ON t.id = vt.tecnologia_id
+            GROUP BY t.id, t.nome, t.grupo
+            ORDER BY total_vagas DESC, t.nome ASC
+            """
+        ).fetchall()
 
-        vagas_com_tech = db.scalar(
-            select(func.count(func.distinct(vaga_tecnologia.c.vaga_id)))
-        ) or 0
+        vagas_com_tech = conn.execute(
+            "SELECT COUNT(DISTINCT vaga_id) FROM vaga_tecnologia"
+        ).fetchone()[0] or 0
 
         tecnologias_payload = [
             {
@@ -141,32 +143,28 @@ def export_all_pages_data(
             for idx, (nome, grupo, c) in enumerate(tech_rows)
         ]
 
-        workplace_rows = db.execute(
-            select(Vaga.workplace_type, func.count(Vaga.id))
-            .group_by(Vaga.workplace_type)
-            .order_by(func.count(Vaga.id).desc())
-        ).all()
+        workplace_rows = conn.execute(
+            "SELECT workplace_type, COUNT(id) AS total FROM vagas "
+            "GROUP BY workplace_type ORDER BY total DESC"
+        ).fetchall()
         modalidades = [
             {"modalidade": m or "Não informado", "vagas": c, "percentual": percentual(c, total_vagas)}
             for m, c in workplace_rows
         ]
 
-        regiao_rows = db.execute(
-            select(Vaga.regiao, func.count(Vaga.id))
-            .group_by(Vaga.regiao)
-            .order_by(func.count(Vaga.id).desc())
-        ).all()
+        regiao_rows = conn.execute(
+            "SELECT regiao, COUNT(id) AS total FROM vagas "
+            "GROUP BY regiao ORDER BY total DESC"
+        ).fetchall()
         regioes = [
             {"regiao": r or "Não informado", "vagas": c, "percentual": percentual(c, total_vagas)}
             for r, c in regiao_rows
         ]
 
-        polo_rows = db.execute(
-            select(Vaga.polo, func.count(Vaga.id))
-            .group_by(Vaga.polo)
-            .order_by(func.count(Vaga.id).desc())
-            .limit(15)
-        ).all()
+        polo_rows = conn.execute(
+            "SELECT polo, COUNT(id) AS total FROM vagas "
+            "GROUP BY polo ORDER BY total DESC LIMIT 15"
+        ).fetchall()
         polos = [
             {"polo": p or "Não informado", "vagas": c, "percentual": percentual(c, total_vagas)}
             for p, c in polo_rows
@@ -176,24 +174,28 @@ def export_all_pages_data(
         presenca_por_skill = {}
         for area_info in areas_payload:
             area_name = area_info["area"]
-            area_tech_rows = db.execute(
-                select(
-                    Tecnologia.nome,
-                    Tecnologia.grupo,
-                    func.count(Vaga.id).label("vagas")
-                )
-                .join(vaga_tecnologia, Tecnologia.id == vaga_tecnologia.c.tecnologia_id)
-                .join(Vaga, Vaga.id == vaga_tecnologia.c.vaga_id)
-                .where(Vaga.area == area_name)
-                .group_by(Tecnologia.id, Tecnologia.nome, Tecnologia.grupo)
-                .order_by(func.count(Vaga.id).desc())
-            ).all()
+            area_tech_rows = conn.execute(
+                """
+                SELECT t.nome, t.grupo, COUNT(v.id) AS vagas
+                FROM tecnologias t
+                JOIN vaga_tecnologia vt ON t.id = vt.tecnologia_id
+                JOIN vagas v ON v.id = vt.vaga_id
+                WHERE v.area = ?
+                GROUP BY t.id, t.nome, t.grupo
+                ORDER BY vagas DESC
+                """,
+                (area_name,),
+            ).fetchall()
 
-            area_base_tech = db.scalar(
-                select(func.count(func.distinct(Vaga.id)))
-                .join(vaga_tecnologia, Vaga.id == vaga_tecnologia.c.vaga_id)
-                .where(Vaga.area == area_name)
-            ) or 0
+            area_base_tech = conn.execute(
+                """
+                SELECT COUNT(DISTINCT v.id)
+                FROM vagas v
+                JOIN vaga_tecnologia vt ON v.id = vt.vaga_id
+                WHERE v.area = ?
+                """,
+                (area_name,),
+            ).fetchone()[0] or 0
 
             for nome, _, quantidade in area_tech_rows:
                 presenca = presenca_por_skill.setdefault(
@@ -215,7 +217,7 @@ def export_all_pages_data(
                         "percentual": percentual(c, area_base_tech),
                     }
                     for nome, grupo, c in area_tech_rows
-                ]
+                ],
             }
 
         habilidade_entre_areas = None
@@ -247,8 +249,8 @@ def export_all_pages_data(
                     "/api/vagas.json",
                     "/api/vagas-recentes.json",
                     "/api/areas.json",
-                    "/api/tecnologias.json"
-                ]
+                    "/api/tecnologias.json",
+                ],
             },
             "areas": areas_payload,
             "modalidades": modalidades,
@@ -258,59 +260,73 @@ def export_all_pages_data(
             "habilidade_entre_areas": habilidade_entre_areas,
         }
 
+        vagas_db = conn.execute(
+            """
+            SELECT id, title, company, area, seniority, location, polo, regiao,
+                   workplace_type, published_date, source, url
+            FROM vagas
+            ORDER BY published_date IS NULL, published_date DESC, id DESC
+            """
+        ).fetchall()
 
-        vagas_db = db.execute(
-            select(Vaga).order_by(Vaga.published_date.desc().nullslast(), Vaga.id.desc())
-        ).scalars().all()
+        skills_por_vaga: dict[int, list[str]] = defaultdict(list)
+        for vaga_id, nome in conn.execute(
+            """
+            SELECT vt.vaga_id, t.nome
+            FROM vaga_tecnologia vt
+            JOIN tecnologias t ON t.id = vt.tecnologia_id
+            """
+        ):
+            skills_por_vaga[vaga_id].append(nome)
 
-        vagas_payload = []
-        vagas_recentes_payload = []
-        for v in vagas_db:
-            techs = sorted(t.nome for t in v.tecnologias)
-            vaga = {
-                "id": v.id,
-                "titulo": v.title,
-                "empresa": v.company or "Confidencial",
-                "area": v.area,
-                "senioridade": v.seniority or "Não informado",
-                "localidade": normalize_location(v.location) or "Não informado",
-                "polo": v.polo,
-                "regiao": v.regiao,
-                "modalidade": v.workplace_type or "Não informado",
-                "data_publicacao": v.published_date.strftime("%d/%m/%Y") if v.published_date else None,
-                "fonte": v.source,
-                "url": v.url,
-                "tecnologias": techs
-            }
-            vagas_payload.append(vaga)
-            if v.published_date and inicio_recentes <= v.published_date <= hoje:
-                vagas_recentes_payload.append(vaga)
-
-        files = {
-            "resumo": out_dir / "resumo.json",
-            "areas": out_dir / "areas.json",
-            "tecnologias": out_dir / "tecnologias.json",
-            "vagas": out_dir / "vagas.json",
-            "vagas_recentes": out_dir / "vagas-recentes.json",
+    vagas_payload = []
+    vagas_recentes_payload = []
+    for v in vagas_db:
+        pub_date = _parse_iso_date(v["published_date"])
+        vaga = {
+            "id": v["id"],
+            "titulo": v["title"],
+            "empresa": v["company"] or "Confidencial",
+            "area": v["area"],
+            "senioridade": v["seniority"] or "Não informado",
+            "localidade": normalize_location(v["location"]) or "Não informado",
+            "polo": v["polo"],
+            "regiao": v["regiao"],
+            "modalidade": v["workplace_type"] or "Não informado",
+            "data_publicacao": pub_date.strftime("%d/%m/%Y") if pub_date else None,
+            "fonte": v["source"],
+            "url": v["url"],
+            "tecnologias": sorted(skills_por_vaga.get(v["id"], ())),
         }
+        vagas_payload.append(vaga)
+        if pub_date and inicio_recentes <= pub_date <= hoje:
+            vagas_recentes_payload.append(vaga)
 
-        with open(files["resumo"], "w", encoding="utf-8") as f:
-            json.dump(resumo_payload, f, ensure_ascii=False, indent=2)
+    files = {
+        "resumo": out_dir / "resumo.json",
+        "areas": out_dir / "areas.json",
+        "tecnologias": out_dir / "tecnologias.json",
+        "vagas": out_dir / "vagas.json",
+        "vagas_recentes": out_dir / "vagas-recentes.json",
+    }
 
-        with open(files["areas"], "w", encoding="utf-8") as f:
-            json.dump(areas_payload, f, ensure_ascii=False, indent=2)
+    with open(files["resumo"], "w", encoding="utf-8") as f:
+        json.dump(resumo_payload, f, ensure_ascii=False, indent=2)
 
-        with open(files["tecnologias"], "w", encoding="utf-8") as f:
-            json.dump(tecnologias_payload, f, ensure_ascii=False, indent=2)
+    with open(files["areas"], "w", encoding="utf-8") as f:
+        json.dump(areas_payload, f, ensure_ascii=False, indent=2)
 
-        with open(files["vagas"], "w", encoding="utf-8") as f:
-            json.dump(vagas_payload, f, ensure_ascii=False, indent=2)
+    with open(files["tecnologias"], "w", encoding="utf-8") as f:
+        json.dump(tecnologias_payload, f, ensure_ascii=False, indent=2)
 
-        with open(files["vagas_recentes"], "w", encoding="utf-8") as f:
-            json.dump(vagas_recentes_payload, f, ensure_ascii=False, separators=(",", ":"))
+    with open(files["vagas"], "w", encoding="utf-8") as f:
+        json.dump(vagas_payload, f, ensure_ascii=False, indent=2)
 
-        logger.info(f"Endpoints da API estática exportados em: {out_dir}")
-        return files
+    with open(files["vagas_recentes"], "w", encoding="utf-8") as f:
+        json.dump(vagas_recentes_payload, f, ensure_ascii=False, separators=(",", ":"))
+
+    logger.info("Endpoints da API estática exportados em: %s", out_dir)
+    return files
 
 
 def main() -> None:

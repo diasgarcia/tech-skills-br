@@ -5,17 +5,16 @@ import importlib
 import sqlite3
 
 import pytest
-from sqlalchemy import text
 
-from api.database import connect_sqlite, init_db, make_engine, read_session, resolve_sqlite_path
+from api.database import connect_sqlite, init_db, read_connection, resolve_sqlite_path
 
 
-def test_engine_nao_cria_diretorio_antes_de_conectar(tmp_path):
+def test_resolucao_nao_cria_diretorio_antes_de_conectar(tmp_path):
     path = tmp_path / "nao-criado" / "vagas.db"
 
-    engine = make_engine(path)
-    engine.dispose()
+    resolved = resolve_sqlite_path(path)
 
+    assert resolved == path.resolve()
     assert not path.parent.exists()
 
 
@@ -79,17 +78,13 @@ def test_conexoes_habilitam_fk_e_exclusao_em_cascata(tmp_path):
             "VALUES (1, 'teste', '001', 'Dev', 'Backend', 0)"
         )
         conn.execute("INSERT INTO vaga_tecnologia VALUES (1, 1)")
-    engine = make_engine(path)
 
-    try:
-        with engine.begin() as conn:
-            assert conn.scalar(text("PRAGMA foreign_keys")) == 1
-            conn.execute(text("DELETE FROM vagas WHERE id = 1"))
-        with closing(connect_sqlite(path)) as conn:
-            links = conn.execute("SELECT * FROM vaga_tecnologia").fetchall()
-            violations = conn.execute("PRAGMA foreign_key_check").fetchall()
-    finally:
-        engine.dispose()
+    with closing(connect_sqlite(path)) as conn, conn:
+        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        conn.execute("DELETE FROM vagas WHERE id = 1")
+    with closing(connect_sqlite(path)) as conn:
+        links = conn.execute("SELECT * FROM vaga_tecnologia").fetchall()
+        violations = conn.execute("PRAGMA foreign_key_check").fetchall()
 
     assert links == []
     assert violations == []
@@ -109,15 +104,13 @@ def test_resolucao_recusa_outro_backend():
         resolve_sqlite_path("postgresql://localhost/vagas")
 
 
-def test_sessao_leitura_recusa_escrita_e_libera_arquivo(tmp_path):
-    from sqlalchemy.exc import OperationalError
-
+def test_conexao_leitura_recusa_escrita_e_libera_arquivo(tmp_path):
     path = tmp_path / "leitura.db"
     init_db(db_path=path)
 
-    with pytest.raises(OperationalError, match="readonly"):
-        with read_session(path) as session:
-            session.execute(text("DELETE FROM vagas"))
+    with pytest.raises(sqlite3.OperationalError, match="readonly"):
+        with read_connection(path) as conn:
+            conn.execute("DELETE FROM vagas")
     path.unlink()
 
     assert not path.exists()
@@ -125,7 +118,6 @@ def test_sessao_leitura_recusa_escrita_e_libera_arquivo(tmp_path):
 
 @pytest.mark.parametrize("exporter", ["pages", "charts", "report", "seed", "parquet"])
 def test_exportadores_nao_criam_banco_inexistente(tmp_path, exporter):
-    from sqlalchemy.exc import OperationalError
     from scripts.export_pages_data import export_all_pages_data
     from scripts.export_readme_charts import load_chart_jobs
     from scripts.export_seed import exportar_seed
@@ -141,7 +133,7 @@ def test_exportadores_nao_criam_banco_inexistente(tmp_path, exporter):
         "parquet": lambda: exportar(path, tmp_path / "kaggle"),
     }
 
-    with pytest.raises((OperationalError, sqlite3.OperationalError)):
+    with pytest.raises(sqlite3.OperationalError):
         operations[exporter]()
 
     assert not path.exists()

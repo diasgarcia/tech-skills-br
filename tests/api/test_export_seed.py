@@ -1,11 +1,9 @@
+from contextlib import closing
 import csv
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from sqlalchemy.orm import Session
-
-from api.database import make_engine
-from api.models import Base, Tecnologia, Vaga
+from api.database import connect_sqlite, init_db
 from scripts.export_seed import exportar_seed
 
 
@@ -15,32 +13,32 @@ def test_exportar_seed_gera_csv_corretamente():
         db_file = tmp_path / "test.db"
         output_csv = tmp_path / "seed.csv"
 
-        engine = make_engine(f"sqlite:///{db_file}")
-        try:
-            Base.metadata.create_all(engine)
-
-            with Session(engine) as db:
-                t1 = Tecnologia(nome="Python", grupo="linguagens")
-                t2 = Tecnologia(nome="Docker", grupo="cloud_devops")
-                db.add_all([t1, t2])
-
-                v1 = Vaga(
-                    source="gupy",
-                    external_id="101",
-                    title="Dev Python Jr",
-                    company="Empresa X",
-                    location="São Paulo, SP",
-                    workplace_type="Presencial",
-                    workplace_declared=True,
-                    area="Backend",
-                    tecnologias=[t1, t2],
+        init_db(db_file)
+        with closing(connect_sqlite(db_file)) as conn, conn:
+            t1_id = conn.execute(
+                "INSERT INTO tecnologias (nome, grupo) VALUES (?, ?)",
+                ("Python", "linguagens"),
+            ).lastrowid
+            t2_id = conn.execute(
+                "INSERT INTO tecnologias (nome, grupo) VALUES (?, ?)",
+                ("Docker", "cloud_devops"),
+            ).lastrowid
+            v1_id = conn.execute(
+                """
+                INSERT INTO vagas (
+                    source, external_id, title, company, location,
+                    workplace_type, workplace_declared, area
                 )
-                db.add(v1)
-                db.commit()
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                ("gupy", "101", "Dev Python Jr", "Empresa X", "São Paulo, SP", "Presencial", 1, "Backend"),
+            ).lastrowid
+            conn.executemany(
+                "INSERT INTO vaga_tecnologia (vaga_id, tecnologia_id) VALUES (?, ?)",
+                [(v1_id, t1_id), (v1_id, t2_id)],
+            )
 
-            resultado = exportar_seed(db_path=db_file, output_csv=output_csv)
-        finally:
-            engine.dispose()
+        resultado = exportar_seed(db_path=db_file, output_csv=output_csv)
 
         with open(output_csv, encoding="utf-8-sig") as fh:
             reader = list(csv.DictReader(fh))

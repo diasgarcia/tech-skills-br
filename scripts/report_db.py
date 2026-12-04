@@ -9,19 +9,14 @@ Exemplos de uso:
 from __future__ import annotations
 
 import argparse
-import sys
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-
-
-from sqlalchemy import func, select
+import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from api.database import database_url, read_session, url_sem_senha
-from api.models import Tecnologia, Vaga, vaga_tecnologia
+from api.database import database_url, read_connection, url_sem_senha
 from scraper.config import DEFAULT_OUTPUT_DIR, PROJECT_ROOT
-
 
 
 def _bar(percent: float, width: int = 20) -> str:
@@ -29,6 +24,13 @@ def _bar(percent: float, width: int = 20) -> str:
     return "#" * filled + "." * (width - filled)
 
 
+def _format_iso_date(raw: str | None) -> str | None:
+    if not raw:
+        return None
+    try:
+        return date.fromisoformat(str(raw)[:10]).strftime("%d/%m/%Y")
+    except ValueError:
+        return None
 
 
 def generate_db_report(
@@ -41,80 +43,73 @@ def generate_db_report(
     gerado_em = datetime.now(timezone(timedelta(hours=-3)))
     dia = dia or gerado_em.date()
 
-
-    with read_session(db_path) as session:
-        total_vagas = session.scalar(select(func.count(Vaga.id))) or 0
+    with read_connection(db_path) as conn:
+        total_vagas = conn.execute("SELECT COUNT(id) FROM vagas").fetchone()[0] or 0
         if total_vagas == 0:
             print("O banco de dados está vazio. Nenhuma vaga cadastrada.")
             return ""
 
-        novas_no_dia = session.scalar(
-            select(func.count(Vaga.id)).where(
-                func.date(Vaga.created_at, "-3 hours") == dia.isoformat()
-            )
-        ) or 0
+        novas_no_dia = conn.execute(
+            "SELECT COUNT(id) FROM vagas WHERE date(created_at, '-3 hours') = ?",
+            (dia.isoformat(),),
+        ).fetchone()[0] or 0
 
-        min_date = session.scalar(select(func.min(Vaga.published_date)))
-        max_date = session.scalar(select(func.max(Vaga.published_date)))
+        min_raw, max_raw = conn.execute(
+            "SELECT MIN(published_date), MAX(published_date) FROM vagas"
+        ).fetchone()
+        min_fmt = _format_iso_date(min_raw)
+        max_fmt = _format_iso_date(max_raw)
         periodo_str = (
-            f"{min_date.strftime('%d/%m/%Y')} até {max_date.strftime('%d/%m/%Y')}"
-            if min_date and max_date
+            f"{min_fmt} até {max_fmt}"
+            if min_fmt and max_fmt
             else "Sem data informada"
         )
 
-        area_counts = session.execute(
-            select(Vaga.area, func.count(Vaga.id))
-            .group_by(Vaga.area)
-            .order_by(func.count(Vaga.id).desc())
-        ).all()
+        area_counts = conn.execute(
+            "SELECT area, COUNT(id) AS total FROM vagas GROUP BY area ORDER BY total DESC"
+        ).fetchall()
 
-        regiao_counts = session.execute(
-            select(func.coalesce(Vaga.regiao, "Não informado"), func.count(Vaga.id))
-            .group_by(Vaga.regiao)
-            .order_by(func.count(Vaga.id).desc())
-        ).all()
+        regiao_counts = conn.execute(
+            "SELECT COALESCE(regiao, 'Não informado'), COUNT(id) AS total "
+            "FROM vagas GROUP BY regiao ORDER BY total DESC"
+        ).fetchall()
 
-        polo_counts = session.execute(
-            select(Vaga.polo, func.count(Vaga.id))
-            .where(Vaga.polo.isnot(None), Vaga.polo != "", Vaga.polo != "Não informado")
-            .group_by(Vaga.polo)
-            .order_by(func.count(Vaga.id).desc())
-            .limit(10)
-        ).all()
+        polo_counts = conn.execute(
+            "SELECT polo, COUNT(id) AS total FROM vagas "
+            "WHERE polo IS NOT NULL AND polo != '' AND polo != 'Não informado' "
+            "GROUP BY polo ORDER BY total DESC LIMIT 10"
+        ).fetchall()
 
-        modalidade_counts = session.execute(
-            select(func.coalesce(Vaga.workplace_type, "Não informado"), func.count(Vaga.id))
-            .group_by(Vaga.workplace_type)
-            .order_by(func.count(Vaga.id).desc())
-        ).all()
+        modalidade_counts = conn.execute(
+            "SELECT COALESCE(workplace_type, 'Não informado'), COUNT(id) AS total "
+            "FROM vagas GROUP BY workplace_type ORDER BY total DESC"
+        ).fetchall()
 
-        seniority_counts = session.execute(
-            select(func.coalesce(Vaga.seniority, "Não informado"), func.count(Vaga.id))
-            .group_by(Vaga.seniority)
-            .order_by(func.count(Vaga.id).desc())
-        ).all()
+        seniority_counts = conn.execute(
+            "SELECT COALESCE(seniority, 'Não informado'), COUNT(id) AS total "
+            "FROM vagas GROUP BY seniority ORDER BY total DESC"
+        ).fetchall()
 
-        source_counts = session.execute(
-            select(Vaga.source, func.count(Vaga.id))
-            .group_by(Vaga.source)
-            .order_by(func.count(Vaga.id).desc())
-        ).all()
+        source_counts = conn.execute(
+            "SELECT source, COUNT(id) AS total FROM vagas GROUP BY source ORDER BY total DESC"
+        ).fetchall()
 
-        tech_counts = session.execute(
-            select(Tecnologia.nome, func.count(vaga_tecnologia.c.vaga_id))
-            .join(vaga_tecnologia, Tecnologia.id == vaga_tecnologia.c.tecnologia_id)
-            .group_by(Tecnologia.nome)
-            .order_by(func.count(vaga_tecnologia.c.vaga_id).desc())
-            .limit(20)
-        ).all()
+        tech_counts = conn.execute(
+            """
+            SELECT t.nome, COUNT(vt.vaga_id) AS total
+            FROM tecnologias t
+            JOIN vaga_tecnologia vt ON t.id = vt.tecnologia_id
+            GROUP BY t.nome
+            ORDER BY total DESC
+            LIMIT 20
+            """
+        ).fetchall()
 
-        company_counts = session.execute(
-            select(Vaga.company, func.count(Vaga.id))
-            .where(Vaga.company.isnot(None), Vaga.company != "")
-            .group_by(Vaga.company)
-            .order_by(func.count(Vaga.id).desc())
-            .limit(10)
-        ).all()
+        company_counts = conn.execute(
+            "SELECT company, COUNT(id) AS total FROM vagas "
+            "WHERE company IS NOT NULL AND company != '' "
+            "GROUP BY company ORDER BY total DESC LIMIT 10"
+        ).fetchall()
 
     now_str = gerado_em.strftime("%d/%m/%Y %H:%M")
     header = (
@@ -235,7 +230,6 @@ def generate_db_report(
     return md_content
 
 
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Gera relatorio estatistico consolidado do banco de dados de vagas."
@@ -263,4 +257,3 @@ def main(argv: list[str] | None = None) -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

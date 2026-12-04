@@ -14,7 +14,7 @@ O projeto usa funções para regras e transformações. Classes encapsulam conex
 | Regras, classificação e extração | `scraper/rules/`, classificadores e `scraper/skills.py` |
 | Política de descrição e nome da empresa | `scraper/consolidation.py` |
 | Pendências e resultados de enriquecimento | `scraper/enrichment_queries.py`, `scraper/enrichment.py` |
-| SQLite, modelos e migrações | `api/database.py`, `api/models.py`, `api/migrations.py` |
+| SQLite, esquema e migrações | `api/database.py`, `api/schema.sql`, `api/migrations.py` |
 | Estados internos de enriquecimento | `api/enrichment_state.py` |
 | Validação e entrega de snapshots | `api/snapshots.py`, `scripts/release_snapshot.py` |
 | Exportação e publicação do Parquet | `scripts/export_kaggle.py` |

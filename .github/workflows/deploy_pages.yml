@@ -59,7 +59,6 @@ jobs:
           mkdir -p data
           gh release download latest --pattern 'vagas.db' --dir data --clobber
           echo "snapshot_id=$(sha256sum data/vagas.db | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          pip install --disable-pip-version-check 'SQLAlchemy==2.0.52'
           python scripts/export_pages_data.py --db data/vagas.db
           python scripts/build_pages.py
           if [ "$ATUALIZAR_GRAFICOS" = "true" ]; then

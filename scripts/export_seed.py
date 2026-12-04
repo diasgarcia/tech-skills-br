@@ -6,17 +6,15 @@ Gera o snapshot oficial versionavel para reproducao e deploy na nuvem.
 from __future__ import annotations
 
 import argparse
+from collections import defaultdict
 import csv
 import logging
-import sys
 from pathlib import Path
-
-from sqlalchemy import select
+import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from api.database import database_url, read_session, url_sem_senha  # noqa: E402
-from api.models import Vaga  # noqa: E402
+from api.database import database_url, read_connection, url_sem_senha  # noqa: E402
 from scraper.config import PROJECT_ROOT  # noqa: E402
 
 logger = logging.getLogger("export_seed")
@@ -58,47 +56,57 @@ def exportar_seed(
     )
     dest_path.parent.mkdir(parents=True, exist_ok=True)
 
-    with read_session(db_path) as db:
-        vagas = db.scalars(select(Vaga).order_by(Vaga.id.asc())).all()
+    with read_connection(db_path) as conn:
+        vagas = conn.execute(
+            """
+            SELECT id, area, seniority, title, company, source, location,
+                   workplace_type, workplace_declared, published_date, url,
+                   area_score, area_matches, search_term, external_id,
+                   description, regiao, polo, enrich_encerrada
+            FROM vagas
+            ORDER BY id ASC
+            """
+        ).fetchall()
+        skills_por_vaga: dict[int, list[str]] = defaultdict(list)
+        for vaga_id, nome in conn.execute(
+            """
+            SELECT vt.vaga_id, t.nome
+            FROM vaga_tecnologia vt
+            JOIN tecnologias t ON t.id = vt.tecnologia_id
+            WHERE t.nome IS NOT NULL AND t.nome != ''
+            """
+        ):
+            skills_por_vaga[vaga_id].append(nome)
 
-        with open(dest_path, "w", encoding="utf-8-sig", newline="") as fh:
-            writer = csv.DictWriter(fh, fieldnames=COLUNAS_EXPORTACAO)
-            writer.writeheader()
+    with open(dest_path, "w", encoding="utf-8-sig", newline="") as fh:
+        writer = csv.DictWriter(fh, fieldnames=COLUNAS_EXPORTACAO)
+        writer.writeheader()
 
-            for v in vagas:
-                skills_str = ", ".join(
-                    sorted(t.nome for t in v.tecnologias if t.nome)
-                )
-                pub_date = (
-                    v.published_date.isoformat()
-                    if v.published_date
-                    else ""
-                )
-
-                row = {
-                    "area": v.area or "Outros/TI Geral",
-                    "seniority": v.seniority or "",
-                    "title": v.title or "",
-                    "company": v.company or "",
-                    "source": v.source or "",
-                    "location": v.location or "",
-                    "workplace_type": v.workplace_type or "Não informado",
-                    "workplace_declared": "1" if v.workplace_declared else "0",
-                    "published_date": pub_date,
-                    "url": v.url or "",
-                    "skills": skills_str,
-                    "area_score": str(v.area_score) if v.area_score is not None else "",
-                    "area_matches": v.area_matches or "",
-                    "search_term": v.search_term or "",
-                    "external_id": v.external_id or "",
-                    "description": v.description or "",
-                    "regiao": v.regiao or "",
-                    "polo": v.polo or "",
-                    "enrich_encerrada": "1" if v.enrich_encerrada else "0",
-                    "db_id": str(v.id),
-                }
-                writer.writerow(row)
-
+        for v in vagas:
+            pub_date = str(v["published_date"])[:10] if v["published_date"] else ""
+            row = {
+                "area": v["area"] or "Outros/TI Geral",
+                "seniority": v["seniority"] or "",
+                "title": v["title"] or "",
+                "company": v["company"] or "",
+                "source": v["source"] or "",
+                "location": v["location"] or "",
+                "workplace_type": v["workplace_type"] or "Não informado",
+                "workplace_declared": "1" if v["workplace_declared"] else "0",
+                "published_date": pub_date,
+                "url": v["url"] or "",
+                "skills": ", ".join(sorted(skills_por_vaga.get(v["id"], ()))),
+                "area_score": str(v["area_score"]) if v["area_score"] is not None else "",
+                "area_matches": v["area_matches"] or "",
+                "search_term": v["search_term"] or "",
+                "external_id": v["external_id"] or "",
+                "description": v["description"] or "",
+                "regiao": v["regiao"] or "",
+                "polo": v["polo"] or "",
+                "enrich_encerrada": "1" if v["enrich_encerrada"] else "0",
+                "db_id": str(v["id"]),
+            }
+            writer.writerow(row)
 
     logger.info("Snapshot exportado com sucesso: %d vagas em %s", len(vagas), dest_path)
 

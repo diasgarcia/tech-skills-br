@@ -7,21 +7,19 @@ from pathlib import Path
 import sqlite3
 
 import pytest
-from sqlalchemy.orm import Session
 
-from api.database import init_db, make_engine
-from api.models import Vaga
+from api.database import connect_sqlite, init_db
 from api.snapshots import MANIFEST_NAME, sha256, verify_manifest
 from scripts import release_snapshot
 
 
 def create_database(path):
-    engine = make_engine(path)
-    init_db(engine)
-    with Session(engine) as db:
-        db.add(Vaga(source="teste", external_id="001", title="Python", area="Backend"))
-        db.commit()
-    engine.dispose()
+    init_db(path)
+    with closing(connect_sqlite(path)) as conn, conn:
+        conn.execute(
+            "INSERT INTO vagas (source, external_id, title, area) VALUES (?, ?, ?, ?)",
+            ("teste", "001", "Python", "Backend"),
+        )
     return path
 
 

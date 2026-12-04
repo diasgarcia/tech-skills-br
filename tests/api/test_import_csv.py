@@ -8,11 +8,9 @@ from contextlib import closing
 from datetime import date, datetime, UTC
 
 import pytest
-from sqlalchemy import func, select
 
 from api.dates import parse_published_date, reference_date_from_csv
-from api.database import connect_sqlite, read_session
-from api.models import Tecnologia, Vaga
+from api.database import connect_sqlite, read_connection
 from scripts.import_csv import _canonical_company, importar
 
 REFERENCIA = date(2026, 7, 31)
@@ -109,22 +107,34 @@ def _linha(**kwargs):
     return base
 
 
+def _vaga_unica(db_path):
+    with read_connection(db_path) as conn:
+        row = conn.execute("SELECT * FROM vagas").fetchone()
+        skills = [
+            r["nome"]
+            for r in conn.execute(
+                "SELECT t.nome FROM tecnologias t "
+                "JOIN vaga_tecnologia vt ON vt.tecnologia_id = t.id "
+                "WHERE vt.vaga_id = ? ORDER BY t.nome",
+                (row["id"],),
+            ).fetchall()
+        ]
+    return dict(row), skills
+
+
 def test_importa_e_vincula_tecnologias(tmp_path):
     csv_path = _escrever_csv(tmp_path, [_linha()])
 
     resultado = importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        vaga = db.scalar(select(Vaga))
-        title = vaga.title
-        published_date = vaga.published_date
-        tecnologias = sorted(t.nome for t in vaga.tecnologias)
+    vaga, tecnologias = _vaga_unica(tmp_path / "t.db")
+    with read_connection(tmp_path / "t.db") as conn:
         # O vocabulario inteiro de skills.yml e semeado.
-        total_tecnologias = db.scalar(select(func.count()).select_from(Tecnologia))
+        total_tecnologias = conn.execute("SELECT COUNT(*) FROM tecnologias").fetchone()[0]
 
     assert resultado["criadas"] == 1
     assert resultado["total"] == 1
-    assert title == "Analista de Dados Jr"
-    assert published_date == date(2026, 7, 20)
+    assert vaga["title"] == "Analista de Dados Jr"
+    assert vaga["published_date"] == "2026-07-20"
     assert tecnologias == ["Python", "SQL"]
     assert total_tecnologias > 100
 
@@ -161,20 +171,18 @@ def test_import_canonicaliza_empresa_confidencial(tmp_path):
     csv_path = _escrever_csv(tmp_path, [_linha(company="Empresa confidencial")])
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        company = db.scalar(select(Vaga)).company
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert company == "Confidencial"
+    assert vaga["company"] == "Confidencial"
 
 
 def test_import_descarta_empresa_com_uma_letra(tmp_path):
     csv_path = _escrever_csv(tmp_path, [_linha(company="E")])
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        company = db.scalar(select(Vaga)).company
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert company is None
+    assert vaga["company"] is None
 
 
 def test_empresa_com_uma_letra_nao_apaga_nome_valido(tmp_path):
@@ -192,10 +200,9 @@ def test_empresa_com_uma_letra_nao_apaga_nome_valido(tmp_path):
 
     importar(csv_nome, db_path)
     importar(csv_incompleto, db_path)
-    with read_session(db_path) as db:
-        company = db.scalar(select(Vaga)).company
+    vaga, _ = _vaga_unica(db_path)
 
-    assert company == "T-Systems do Brasil"
+    assert vaga["company"] == "T-Systems do Brasil"
 
 
 def test_import_canonicaliza_empresa_legada_ausente_do_csv_atual(tmp_path):
@@ -215,10 +222,10 @@ def test_import_canonicaliza_empresa_legada_ausente_do_csv_atual(tmp_path):
         conn.execute("UPDATE vagas SET company = ? WHERE external_id = ?", ("randstad-1", "1"))
 
     importar(csv_novo, db_path)
-    with read_session(db_path) as db:
-        company = db.scalar(
-            select(Vaga.company).where(Vaga.external_id == "1")
-        )
+    with read_connection(db_path) as conn:
+        company = conn.execute(
+            "SELECT company FROM vagas WHERE external_id = ?", ("1",)
+        ).fetchone()["company"]
 
     assert company == "Randstad"
 
@@ -262,14 +269,19 @@ def test_db_id_do_seed_sobrevive_ao_banco_recriado(tmp_path):
     importar(caminho, db2)
     ids_por_banco = []
     for db in (db1, db2):
-        with read_session(db) as s:
-            ids = {v.external_id: v.id for v in s.scalars(select(Vaga))}
+        with read_connection(db) as conn:
+            ids = {
+                row["external_id"]: row["id"]
+                for row in conn.execute("SELECT id, external_id FROM vagas").fetchall()
+            }
         ids_por_banco.append(ids)
     # Vaga nova (CSV da rodada, sem db_id) continua ganhando autoincrement
     # depois do maior id importado.
     importar(csv_novo, db1)
-    with read_session(db1) as s:
-        v3_id = s.scalar(select(Vaga).where(Vaga.external_id == "3")).id
+    with read_connection(db1) as conn:
+        v3_id = conn.execute(
+            "SELECT id FROM vagas WHERE external_id = ?", ("3",)
+        ).fetchone()["id"]
 
     assert ids_por_banco == [{"1": 42, "2": 7}, {"1": 42, "2": 7}]
     assert v3_id > 42
@@ -290,10 +302,9 @@ def test_reimportacao_atualiza_campos_alterados(tmp_path):
 
     importar(csv_inicial, db_path)
     importar(csv_atualizado, db_path)
-    with read_session(db_path) as db:
-        title = db.scalar(select(Vaga)).title
+    vaga, _ = _vaga_unica(db_path)
 
-    assert title == "Cientista de Dados Pleno"
+    assert vaga["title"] == "Cientista de Dados Pleno"
 
 
 def test_snippet_nao_regride_descricao_enriquecida(tmp_path):
@@ -313,10 +324,9 @@ def test_snippet_nao_regride_descricao_enriquecida(tmp_path):
 
     importar(csv_completo, db_path)
     importar(csv_snippet, db_path)
-    with read_session(db_path) as s:
-        description = s.scalar(select(Vaga)).description
+    vaga, _ = _vaga_unica(db_path)
 
-    assert description == desc_cheia
+    assert vaga["description"] == desc_cheia
 
 
 def test_snippet_parcial_nao_apaga_skills_da_descricao_preservada(tmp_path):
@@ -346,12 +356,9 @@ def test_snippet_parcial_nao_apaga_skills_da_descricao_preservada(tmp_path):
 
     importar(csv_completo, db_path)
     importar(csv_snippet, db_path)
-    with read_session(db_path) as db:
-        vaga = db.scalar(select(Vaga))
-        description = vaga.description
-        tecnologias = sorted(t.nome for t in vaga.tecnologias)
+    vaga, tecnologias = _vaga_unica(db_path)
 
-    assert description == desc_cheia
+    assert vaga["description"] == desc_cheia
     assert tecnologias == ["Docker", "Python", "n8n"]
 
 
@@ -373,12 +380,9 @@ def test_descricao_completa_nova_pode_substituir_skills_antigas(tmp_path):
 
     importar(csv_antigo, db_path)
     importar(csv_novo, db_path)
-    with read_session(db_path) as db:
-        vaga = db.scalar(select(Vaga))
-        description = vaga.description
-        tecnologias = [t.nome for t in vaga.tecnologias]
+    vaga, tecnologias = _vaga_unica(db_path)
 
-    assert description == desc_nova
+    assert vaga["description"] == desc_nova
     assert tecnologias == ["Python"]
 
 
@@ -398,10 +402,9 @@ def test_slug_nao_regride_nome_de_empresa_corrigido(tmp_path):
 
     importar(csv_nome, db_path)
     importar(csv_slug, db_path)
-    with read_session(db_path) as s:
-        company = s.scalar(select(Vaga)).company
+    vaga, _ = _vaga_unica(db_path)
 
-    assert company == "Code Group"
+    assert vaga["company"] == "Code Group"
 
 
 def test_vaga_fora_do_escopo_tech_nao_entra(tmp_path):
@@ -507,8 +510,8 @@ def test_importacao_funde_urls_com_o_mesmo_id_de_vaga(tmp_path):
     )
 
     resultado = importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        vagas = db.scalars(select(Vaga)).all()
+    with read_connection(tmp_path / "t.db") as conn:
+        vagas = conn.execute("SELECT id FROM vagas").fetchall()
 
     assert resultado["total"] == 1
     assert (resultado["criadas"], resultado["atualizadas"]) == (1, 1)
@@ -535,10 +538,9 @@ def test_data_relativa_resolvida_pelo_nome_do_csv(tmp_path):
     csv_path = _escrever_csv(tmp_path, [_linha(published_date="Ontem")])
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        published_date = db.scalar(select(Vaga)).published_date
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert published_date == date(2026, 7, 30)
+    assert vaga["published_date"] == "2026-07-30"
 
 
 def test_linha_sem_identidade_e_ignorada(tmp_path):
@@ -557,8 +559,7 @@ def test_tecnologia_fora_do_vocabulario_e_ignorada(tmp_path):
     csv_path = _escrever_csv(tmp_path, [_linha(skills="Python, Fortran-77")])
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        tecnologias = [t.nome for t in db.scalar(select(Vaga)).tecnologias]
+    _, tecnologias = _vaga_unica(tmp_path / "t.db")
 
     assert tecnologias == ["Python"]
 
@@ -567,11 +568,9 @@ def test_campos_vazios_viram_null(tmp_path):
     csv_path = _escrever_csv(tmp_path, [_linha(company="", location="", skills="")])
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        vaga = db.scalar(select(Vaga))
-        result = (vaga.company, vaga.location, vaga.tecnologias)
+    vaga, tecnologias = _vaga_unica(tmp_path / "t.db")
 
-    assert result == (None, None, [])
+    assert (vaga["company"], vaga["location"], tecnologias) == (None, None, [])
 
 
 def test_importacao_reduz_aviso_de_cidades_proximas(tmp_path):
@@ -584,10 +583,9 @@ def test_importacao_reduz_aviso_de_cidades_proximas(tmp_path):
     )])
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        location = db.scalar(select(Vaga.location))
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert location == "Praia Grande, SP e Região"
+    assert vaga["location"] == "Praia Grande, SP e Região"
 
 
 def test_linha_sem_skills_nao_apaga_skills_do_banco(tmp_path):
@@ -607,8 +605,7 @@ def test_linha_sem_skills_nao_apaga_skills_do_banco(tmp_path):
 
     importar(csv_com_skills, db_path)
     importar(csv_sem_skills, db_path)
-    with read_session(db_path) as db:
-        tecnologias = sorted(t.nome for t in db.scalar(select(Vaga)).tecnologias)
+    _, tecnologias = _vaga_unica(db_path)
 
     assert tecnologias == ["Python", "SQL"]
 
@@ -621,8 +618,7 @@ def test_reimportar_com_as_mesmas_skills_nao_duplica_vinculos(tmp_path):
 
     importar(csv_path, db_path)
     importar(csv_path, db_path)
-    with read_session(db_path) as db:
-        tecnologias = sorted(t.nome for t in db.scalar(select(Vaga)).tecnologias)
+    _, tecnologias = _vaga_unica(db_path)
 
     assert tecnologias == ["Python", "SQL"]
 
@@ -632,10 +628,9 @@ def test_referencia_explicita_vence_o_nome_do_arquivo(tmp_path):
     csv_path = _escrever_csv(tmp_path, [_linha(published_date="Ontem")])
 
     importar(csv_path, tmp_path / "t.db", referencia=date(2020, 1, 10))
-    with read_session(tmp_path / "t.db") as db:
-        published_date = db.scalar(select(Vaga)).published_date
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert published_date == date(2020, 1, 9)
+    assert vaga["published_date"] == "2020-01-09"
 
 
 def test_referencia_explicita_funciona_sem_timestamp_no_nome(tmp_path):
@@ -644,21 +639,20 @@ def test_referencia_explicita_funciona_sem_timestamp_no_nome(tmp_path):
     )
 
     importar(csv_path, tmp_path / "t.db", referencia=date(2026, 7, 31))
-    with read_session(tmp_path / "t.db") as db:
-        published_date = db.scalar(select(Vaga)).published_date
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert published_date == date(2026, 7, 28)
+    assert vaga["published_date"] == "2026-07-28"
 
 
 @pytest.mark.parametrize(
     "raw,expected",
     [
-        ("Hoje", date(2026, 10, 6)),
-        ("Ontem", date(2026, 10, 5)),
-        ("Há 4 dias", date(2026, 10, 2)),
-        ("Atualizada há 3 horas", date(2026, 10, 6)),
-        ("2026-10-07", date(2026, 10, 7)),
-        ("07/10/2026", date(2026, 10, 7)),
+        ("Hoje", "2026-10-06"),
+        ("Ontem", "2026-10-05"),
+        ("Há 4 dias", "2026-10-02"),
+        ("Atualizada há 3 horas", "2026-10-06"),
+        ("2026-10-07", "2026-10-07"),
+        ("07/10/2026", "2026-10-07"),
     ],
 )
 def test_importacao_usa_dia_brasilia_do_csv_sem_mudar_datas_explicitas(tmp_path, raw, expected):
@@ -668,10 +662,9 @@ def test_importacao_usa_dia_brasilia_do_csv_sem_mudar_datas_explicitas(tmp_path,
     )
 
     importar(csv_path, db_path)
-    with read_session(db_path) as db:
-        published_date = db.scalar(select(Vaga)).published_date
+    vaga, _ = _vaga_unica(db_path)
 
-    assert published_date == expected
+    assert vaga["published_date"] == expected
 
 
 def test_recriar_limpa_o_banco(tmp_path):
@@ -708,10 +701,9 @@ def test_linkedin_descricao_remota_corrige_palpite_de_cidade(tmp_path):
     )
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        workplace_type = db.scalar(select(Vaga)).workplace_type
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert workplace_type == "Remoto"
+    assert vaga["workplace_type"] == "Remoto"
 
 
 def test_linkedin_sem_sinal_de_modalidade_nao_inventa_presencial(tmp_path):
@@ -727,10 +719,9 @@ def test_linkedin_sem_sinal_de_modalidade_nao_inventa_presencial(tmp_path):
     )
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        workplace_type = db.scalar(select(Vaga)).workplace_type
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert workplace_type == "Não informado"
+    assert vaga["workplace_type"] == "Não informado"
 
 
 def test_linkedin_rotulo_declarado_vence_descricao_conflitante(tmp_path):
@@ -747,11 +738,10 @@ def test_linkedin_rotulo_declarado_vence_descricao_conflitante(tmp_path):
     )
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        vaga = db.scalar(select(Vaga))
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert vaga.workplace_type == "Híbrido"
-    assert vaga.workplace_declared is True
+    assert vaga["workplace_type"] == "Híbrido"
+    assert vaga["workplace_declared"] == 1
 
 
 def test_linkedin_nao_apaga_rotulo_declarado_em_coleta_posterior(tmp_path):
@@ -777,11 +767,10 @@ def test_linkedin_nao_apaga_rotulo_declarado_em_coleta_posterior(tmp_path):
 
     importar(csv_declarado, db_path)
     importar(csv_sem_rotulo, db_path)
-    with read_session(db_path) as db:
-        vaga = db.scalar(select(Vaga))
+    vaga, _ = _vaga_unica(db_path)
 
-    assert vaga.workplace_type == "Híbrido"
-    assert vaga.workplace_declared is True
+    assert vaga["workplace_type"] == "Híbrido"
+    assert vaga["workplace_declared"] == 1
 
 
 def test_linkedin_suporte_remoto_nao_define_modalidade(tmp_path):
@@ -800,10 +789,9 @@ def test_linkedin_suporte_remoto_nao_define_modalidade(tmp_path):
     )
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        workplace_type = db.scalar(select(Vaga)).workplace_type
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert workplace_type == "Presencial"
+    assert vaga["workplace_type"] == "Presencial"
 
 
 def test_linkedin_suporte_remoto_sem_regime_fica_nao_informado(tmp_path):
@@ -825,11 +813,10 @@ def test_linkedin_suporte_remoto_sem_regime_fica_nao_informado(tmp_path):
     )
 
     importar(csv_path, tmp_path / "t.db")
-    with read_session(tmp_path / "t.db") as db:
-        vaga = db.scalar(select(Vaga))
+    vaga, _ = _vaga_unica(tmp_path / "t.db")
 
-    assert vaga.workplace_type == "Não informado"
-    assert vaga.workplace_declared is False
+    assert vaga["workplace_type"] == "Não informado"
+    assert vaga["workplace_declared"] == 0
 
 
 def test_csv_sem_descricao_nao_rebaixa_area_nem_apaga_descricao(tmp_path):
@@ -858,10 +845,7 @@ def test_csv_sem_descricao_nao_rebaixa_area_nem_apaga_descricao(tmp_path):
 
     importar(csv_completo, db_path)
     importar(csv_sem_descricao, db_path)
-    with read_session(db_path) as db:
-        vaga = db.scalar(select(Vaga))
-        area = vaga.area
-        description = vaga.description or ""
+    vaga, _ = _vaga_unica(db_path)
 
-    assert area == "Suporte Técnico"
-    assert "Suporte tecnico" in description
+    assert vaga["area"] == "Suporte Técnico"
+    assert "Suporte tecnico" in (vaga["description"] or "")
