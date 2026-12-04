@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from contextlib import closing
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import json
 import logging
 from pathlib import Path
@@ -59,8 +59,8 @@ def _parse_utc(timestamp: str) -> datetime | None:
     except (TypeError, ValueError):
         return None
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def _has_linkedin_anomaly(alertas_json: str | None) -> bool:
@@ -121,7 +121,7 @@ def plan_linkedin_collection(
     if not path.is_file():
         return LinkedInPlan(reason="banco_inexistente")
 
-    reference_now = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    reference_now = (now or datetime.now(UTC)).astimezone(UTC)
     with closing(connect_sqlite(path, read_only=True)) as conn:
         has_vagas = conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'vagas'"

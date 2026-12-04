@@ -1,7 +1,7 @@
 """Jobbol: listagem, detalhes e falhas simuladas, sem chamadas reais."""
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 from types import SimpleNamespace
 
 import pytest
@@ -12,7 +12,7 @@ from scraper.skills import default_extractor
 from scraper.sources import jobbol
 from scraper.sources.jobbol import JobbolSource
 
-NOW = datetime(2026, 10, 12, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 12, 12, tzinfo=UTC)
 
 
 class FakeSession:
@@ -269,7 +269,7 @@ def test_datas_invalidas_sao_reportadas_sem_descartar_outros_registros():
 
 
 def test_data_e_convertida_para_brasil():
-    timestamp = int(datetime(2026, 10, 12, 1, tzinfo=timezone.utc).timestamp())
+    timestamp = int(datetime(2026, 10, 12, 1, tzinfo=UTC).timestamp())
     collector = source(FakeSession({"vagas": [row(post_date_epoch=str(timestamp))], "total": 1}, detail()))
 
     jobs = collector.fetch_term("junior")

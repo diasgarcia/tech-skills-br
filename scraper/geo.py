@@ -53,7 +53,7 @@ class GeoClassifier:
 
 
     @classmethod
-    def from_file(cls, path: Path | None = None) -> "GeoClassifier":
+    def from_file(cls, path: Path | None = None) -> GeoClassifier:
         path = path or (RULES_DIR / "locations.yml")
         with open(path, encoding="utf-8") as fh:
             return cls(yaml.safe_load(fh) or {})

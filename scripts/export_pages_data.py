@@ -14,7 +14,7 @@ import argparse
 import json
 import logging
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, UTC
 from pathlib import Path
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -47,10 +47,10 @@ def export_all_pages_data(
     Não é inferida uma data de coleta a partir desses campos.
     """
     out_dir = output_dir or PAGES_API_DIR
-    gerado_em = generated_at or datetime.now(timezone.utc)
+    gerado_em = generated_at or datetime.now(UTC)
     if gerado_em.tzinfo is None:
         raise ValueError("generated_at deve incluir o fuso horário")
-    gerado_em = gerado_em.astimezone(timezone.utc)
+    gerado_em = gerado_em.astimezone(UTC)
     hoje = gerado_em.astimezone(timezone(timedelta(hours=-3))).date()
     inicio_recentes = hoje - timedelta(days=29)
 
@@ -75,9 +75,9 @@ def export_all_pages_data(
             if execucao is not None:
                 coleta_utc = execucao.coletada_em
                 if coleta_utc.tzinfo is None:
-                    coleta_utc = coleta_utc.replace(tzinfo=timezone.utc)
+                    coleta_utc = coleta_utc.replace(tzinfo=UTC)
                 else:
-                    coleta_utc = coleta_utc.astimezone(timezone.utc)
+                    coleta_utc = coleta_utc.astimezone(UTC)
                 ultima_coleta = coleta_utc.isoformat()
                 horas = (gerado_em - coleta_utc).total_seconds() / 3600
                 estado_frescor = "em_dia" if horas <= 24 else "atrasado"

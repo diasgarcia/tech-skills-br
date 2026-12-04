@@ -1,7 +1,7 @@
 """Testes para o gerador de dados estáticos e endpoints da API (scripts/export_pages_data.py)."""
 
 import json
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from pathlib import Path
 
 from sqlalchemy.orm import Session
@@ -46,7 +46,7 @@ def test_exportacao_preserva_zero_e_campos_nao_informados(tmp_path):
             db.commit()
     finally:
         engine.dispose()
-    generated_at = datetime(2026, 9, 13, 2, 30, tzinfo=timezone.utc)
+    generated_at = datetime(2026, 9, 13, 2, 30, tzinfo=UTC)
 
     files = export_all_pages_data(tmp_path / "json", db_path, generated_at=generated_at)
     resumo = json.loads(files["resumo"].read_text(encoding="utf-8"))
@@ -113,7 +113,7 @@ def test_exportacao_calcula_bases_e_nao_confunde_publicacao_com_geracao(tmp_path
 
     files = export_all_pages_data(
         tmp_path / "json", db_path,
-        generated_at=datetime(2026, 9, 13, tzinfo=timezone.utc),
+        generated_at=datetime(2026, 9, 13, tzinfo=UTC),
     )
     resumo = json.loads(files["resumo"].read_text(encoding="utf-8"))
     tech = json.loads(files["tecnologias"].read_text(encoding="utf-8"))[0]
@@ -180,7 +180,7 @@ def test_vagas_recentes_recorta_30_datas_em_brasilia_sem_alterar_base_completa(t
 
     files = export_all_pages_data(
         tmp_path / "json", db_path,
-        generated_at=datetime(2026, 11, 4, 2, 30, tzinfo=timezone.utc),
+        generated_at=datetime(2026, 11, 4, 2, 30, tzinfo=UTC),
     )
     recentes = json.loads(files["vagas_recentes"].read_text(encoding="utf-8"))
     todas = json.loads(files["vagas"].read_text(encoding="utf-8"))

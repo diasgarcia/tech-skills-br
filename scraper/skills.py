@@ -285,7 +285,7 @@ class SkillExtractor:
                 self.groups[canonical] = group
 
     @classmethod
-    def from_file(cls, path: Path | None = None) -> "SkillExtractor":
+    def from_file(cls, path: Path | None = None) -> SkillExtractor:
         path = path or (RULES_DIR / "skills.yml")
         with open(path, encoding="utf-8") as fh:
             return cls(yaml.safe_load(fh) or {})

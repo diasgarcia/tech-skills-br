@@ -121,7 +121,7 @@ class AreaClassifier:
                     yield pattern
 
     @classmethod
-    def from_file(cls, path: Path | None = None) -> "AreaClassifier":
+    def from_file(cls, path: Path | None = None) -> AreaClassifier:
         path = path or (RULES_DIR / "areas.yml")
         with open(path, encoding="utf-8") as fh:
             return cls(yaml.safe_load(fh) or {})

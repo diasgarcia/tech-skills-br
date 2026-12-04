@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import os
 from contextlib import closing
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 
 import pytest
 from sqlalchemy import func, select
@@ -74,7 +74,7 @@ def test_referencia_cai_para_mtime_sem_timestamp_no_nome(tmp_path):
 def test_referencia_sem_timestamp_converte_mtime_utc_para_brasilia(tmp_path):
     arquivo = tmp_path / "vagas.csv"
     arquivo.write_text("x", encoding="utf-8")
-    instante = datetime(2026, 10, 7, 0, 35, tzinfo=timezone.utc).timestamp()
+    instante = datetime(2026, 10, 7, 0, 35, tzinfo=UTC).timestamp()
     os.utime(arquivo, (instante, instante))
 
     result = reference_date_from_csv(arquivo)

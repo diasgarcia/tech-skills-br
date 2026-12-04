@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 import json
 import sqlite3
 
@@ -13,7 +13,7 @@ from scraper.quality import build_metrics, write_metrics
 def _metrics(path, *, collected_at=None, full_scope=True):
     payload = {
         "schema_version": 1,
-        "collected_at": collected_at or datetime.now(timezone.utc).isoformat(),
+        "collected_at": collected_at or datetime.now(UTC).isoformat(),
         "full_scope": full_scope,
         "raw_jobs": 100,
         "eligible_jobs": 70,
@@ -46,7 +46,7 @@ def test_registro_e_idempotente_e_alimenta_frescor(tmp_path, monkeypatch):
 
 def test_frescor_detecta_ultima_coleta_atrasada(tmp_path):
     db_path = tmp_path / "vagas.db"
-    old = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat()
+    old = (datetime.now(UTC) - timedelta(hours=30)).isoformat()
     metrics_path = _metrics(tmp_path / "metrics.json", collected_at=old)
     init_db(db_path=db_path)
     record(metrics_path, db_path)
@@ -70,7 +70,7 @@ def test_coleta_parcial_nao_renova_frescor_global(tmp_path):
 
 def test_falha_de_fonte_registra_parcial_sem_perder_historico_completo(tmp_path, monkeypatch):
     db_path = tmp_path / "vagas.db"
-    complete_at = (datetime.now(timezone.utc) - timedelta(hours=30)).isoformat()
+    complete_at = (datetime.now(UTC) - timedelta(hours=30)).isoformat()
     metrics_path = _metrics(tmp_path / "metrics.json", collected_at=complete_at)
     init_db(db_path=db_path)
     record(metrics_path, db_path)
@@ -187,11 +187,11 @@ def test_queda_infojobs_avisa_publica_e_nao_renova_frescor(tmp_path, monkeypatch
             [SourceStats("infojobs", raw_jobs=245, collection_profile="last-3d-v1")],
             raw_jobs=245, requests=55, full_scope=True,
         )
-        last_complete = (datetime.now(timezone.utc) - timedelta(hours=hours)).isoformat()
+        last_complete = (datetime.now(UTC) - timedelta(hours=hours)).isoformat()
         metrics["collected_at"] = last_complete
         write_metrics(metrics, metrics_path)
         record(metrics_path, db_path)
-    metrics["collected_at"] = datetime.now(timezone.utc).isoformat()
+    metrics["collected_at"] = datetime.now(UTC).isoformat()
     metrics["source_stats"][0]["raw_jobs"] = 24
     metrics["raw_jobs"] = 24
     write_metrics(metrics, metrics_path)
@@ -277,11 +277,11 @@ def test_infojobs_41_de_245_nao_e_queda_critica(tmp_path, monkeypatch):
         [SourceStats("infojobs", raw_jobs=245, collection_profile="last-3d-v1")],
         raw_jobs=245, requests=55, full_scope=True,
     )
-    metrics["collected_at"] = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    metrics["collected_at"] = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     write_metrics(metrics, metrics_path)
     monkeypatch.setenv("GITHUB_RUN_ID", "previous-245")
     record(metrics_path, db_path)
-    metrics["collected_at"] = datetime.now(timezone.utc).isoformat()
+    metrics["collected_at"] = datetime.now(UTC).isoformat()
     metrics["source_stats"][0]["raw_jobs"] = 41
     metrics["raw_jobs"] = 41
     metrics["full_scope"] = False
@@ -305,7 +305,7 @@ def test_revalidar_run_nao_usa_ela_mesma_como_referencia(tmp_path, monkeypatch):
     db_path = tmp_path / "vagas.db"
     metrics_path = tmp_path / "metrics.json"
     init_db(db_path=db_path)
-    _metrics(metrics_path, collected_at=(datetime.now(timezone.utc) - timedelta(hours=1)).isoformat())
+    _metrics(metrics_path, collected_at=(datetime.now(UTC) - timedelta(hours=1)).isoformat())
     monkeypatch.setenv("GITHUB_RUN_ID", "previous-100")
     record(metrics_path, db_path)
     metrics = build_metrics(
@@ -336,7 +336,7 @@ def test_fonte_sem_erro_em_run_parcial_pode_ser_referencia(tmp_path, monkeypatch
         [SourceStats("infojobs", raw_jobs=41), SourceStats("linkedin", errors=["HTTP 429"])],
         raw_jobs=41, requests=55, full_scope=True,
     )
-    metrics["collected_at"] = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    metrics["collected_at"] = (datetime.now(UTC) - timedelta(hours=1)).isoformat()
     write_metrics(metrics, metrics_path)
     monkeypatch.setenv("GITHUB_RUN_ID", "previous-partial")
     record(metrics_path, db_path)

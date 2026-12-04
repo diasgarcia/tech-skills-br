@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import Counter
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 import json
 from pathlib import Path
 
@@ -33,7 +33,7 @@ def assess_current(
     today: date | None = None,
 ) -> list[QualityAlert]:
     alerts: list[QualityAlert] = []
-    today = today or datetime.now(timezone.utc).date()
+    today = today or datetime.now(UTC).date()
 
     if full_scope and not jobs:
         alerts.append(QualityAlert(
@@ -181,7 +181,7 @@ def build_metrics(
         ))
     metrics = {
         "schema_version": 1,
-        "collected_at": datetime.now(timezone.utc).isoformat(),
+        "collected_at": datetime.now(UTC).isoformat(),
         "requested_full_scope": full_scope,
         "full_scope": full_scope and not failed_sources,
         "failed_sources": failed_sources,

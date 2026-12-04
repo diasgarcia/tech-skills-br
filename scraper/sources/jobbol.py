@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import logging
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, UTC
 from urllib.parse import urlencode, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
@@ -188,7 +188,7 @@ class JobbolSource(JobSource):
         page_size = min(self.settings.page_size, RESULTADOS_POR_PAGINA)
         params = dict(self.searches.get(term, {"cargo": term}))
         params.update(sort="data_desc", limit=page_size)
-        cutoff = datetime.now(timezone.utc) - timedelta(days=self.settings.jobbol_days_back)
+        cutoff = datetime.now(UTC) - timedelta(days=self.settings.jobbol_days_back)
         jobs: list[Job] = []
         seen: set[str] = set()
         start_page = max(0, self.settings.start_page - 1)
@@ -219,7 +219,7 @@ class JobbolSource(JobSource):
                 seen.add(job_id)
                 novos += 1
                 try:
-                    published = datetime.fromtimestamp(int(raw["post_date_epoch"]), timezone.utc)
+                    published = datetime.fromtimestamp(int(raw["post_date_epoch"]), UTC)
                 except (KeyError, ValueError, TypeError, OverflowError, OSError):
                     self._erro(f"{job_id}: data de publicacao invalida")
                     continue

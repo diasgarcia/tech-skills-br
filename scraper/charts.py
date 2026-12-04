@@ -344,7 +344,7 @@ def chart_area_skill_heatmap(
     ax.set_yticklabels(
         [
             f"{area}  ·  {_format_int(size)}"
-            for area, size in zip(data.areas, data.area_sizes)
+            for area, size in zip(data.areas, data.area_sizes, strict=True)
         ],
         fontsize=11.5,
     )

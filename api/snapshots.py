@@ -1,7 +1,7 @@
 """Identificacao e verificacao local dos artefatos de uma mesma publicacao."""
 
 from contextlib import closing
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import hashlib
 import json
 from pathlib import Path
@@ -44,7 +44,7 @@ def build_manifest(directory: Path, parent_sha256: str) -> dict:
         "schema_version": 1,
         "snapshot_id": artifacts["vagas.db"],
         "parent_sha256": parent_sha256,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "artifacts": artifacts,
     }
 

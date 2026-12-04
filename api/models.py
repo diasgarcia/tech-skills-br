@@ -49,7 +49,7 @@ class Tecnologia(Base):
     nome: Mapped[str] = mapped_column(String(80), unique=True, nullable=False)
     grupo: Mapped[str] = mapped_column(String(40), nullable=False)
 
-    vagas: Mapped[list["Vaga"]] = relationship(
+    vagas: Mapped[list[Vaga]] = relationship(
         secondary=vaga_tecnologia, back_populates="tecnologias"
     )
 

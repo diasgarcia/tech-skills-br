@@ -1,7 +1,7 @@
 """Testes do coletor do Recrutei, com fixtures capturadas do portal (offline)."""
 
 import csv
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, UTC
 
 import pytest
 
@@ -12,7 +12,7 @@ from scraper.sources.recrutei import CHECKPOINT_NAME, RecruteiSource, _vid_da_ur
 
 def _lastmod(horas_atras: int) -> str:
     """Data de lastmod relativa a agora: fixtures de janela nao expiram."""
-    return (datetime.now(timezone.utc) - timedelta(hours=horas_atras)).strftime(
+    return (datetime.now(UTC) - timedelta(hours=horas_atras)).strftime(
         "%Y-%m-%dT%H:%M:%S+00:00"
     )
 
