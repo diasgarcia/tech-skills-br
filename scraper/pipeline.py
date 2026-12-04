@@ -238,7 +238,8 @@ def run(
     receipts = checkpoint_receipts(raw_jobs, Path(settings.output_dir))
     logger.info("Total bruto: %d vagas", len(raw_jobs))
     jobs, dropped_intermediaries = _filter_intermediary_ads(raw_jobs, settings)
-    logger.info("Apos filtro de anunciantes: %d vagas (-%d)", len(jobs), dropped_intermediaries)
+    after_intermediaries = len(jobs)
+    logger.info("Apos filtro de anunciantes: %d vagas (-%d)", after_intermediaries, dropped_intermediaries)
 
     if settings.only_junior:
         seniority_filter = default_filter(strict=strict_seniority)
@@ -251,10 +252,12 @@ def run(
                 canonicalize_seniority(job.seniority) if job.seniority else "Não filtrado"
             )
         dropped_seniority = 0
-    logger.info("Apos filtro de senioridade: %d vagas (-%d)", len(jobs), dropped_seniority)
+    after_seniority = len(jobs)
+    logger.info("Apos filtro de senioridade: %d vagas (-%d)", after_seniority, dropped_seniority)
 
     jobs, duplicates = deduplicate(jobs)
-    logger.info("Apos deduplicacao: %d vagas (-%d)", len(jobs), duplicates)
+    after_deduplication = len(jobs)
+    logger.info("Apos deduplicacao: %d vagas (-%d)", after_deduplication, duplicates)
 
     classifier = default_classifier()
     if keep_non_tech:
@@ -302,6 +305,18 @@ def run(
 
 
 
+    funnel = {
+        "raw_jobs": len(raw_jobs),
+        "dropped_intermediaries": dropped_intermediaries,
+        "after_intermediaries": after_intermediaries,
+        "dropped_seniority": dropped_seniority,
+        "after_seniority": after_seniority,
+        "duplicates": duplicates,
+        "after_deduplication": after_deduplication,
+        "dropped_non_tech": dropped_non_tech,
+        "eligible_jobs": len(jobs),
+    }
+
     meta = {
         "sources": [SOURCE_REGISTRY[s].label for s in settings.sources
                     if s in SOURCE_REGISTRY],
@@ -312,6 +327,7 @@ def run(
         "dropped_non_tech": dropped_non_tech,
         "duplicates": duplicates,
         "requests": requests_made,
+        "funnel": funnel,
     }
 
     from .quality import build_metrics, write_metrics
@@ -330,6 +346,7 @@ def run(
         raw_jobs=len(raw_jobs),
         requests=requests_made,
         full_scope=full_scope,
+        funnel=funnel,
     )
     meta["quality_alerts"] = metrics["alerts"]
     meta["quality_gate"] = settings.quality_gate

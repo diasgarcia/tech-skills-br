@@ -214,21 +214,53 @@ def _print_result(result, settings) -> int:
         print("\nNenhuma vaga encontrada. Verifique conexao e termos de busca.")
         return 1
 
+    from collections import Counter
+
     tipo_vagas = "junior/estagio/trainee" if settings.only_junior else "todos os niveis"
-    print("\n" + "=" * 62)
+    sep = "=" * 72
+    funnel = result.meta.get("funnel")
+    if isinstance(funnel, dict):
+        raw = funnel.get("raw_jobs", 0)
+        eligible = funnel.get("eligible_jobs", len(result.jobs))
+        print("\n" + sep)
+        print("  FUNIL DA COLETA")
+        print(sep)
+        print(f"  {'Coletadas (brutas)':<30} {raw:>6} vagas  (100.0%)")
+        for label, kept, dropped in (
+            ("Apos filtro de anunciantes", funnel.get("after_intermediaries"), funnel.get("dropped_intermediaries", 0)),
+            ("Apos filtro de senioridade", funnel.get("after_seniority"), funnel.get("dropped_seniority", 0)),
+            ("Apos deduplicacao", funnel.get("after_deduplication"), funnel.get("duplicates", 0)),
+            ("Elegiveis (tech)", eligible, funnel.get("dropped_non_tech", 0)),
+        ):
+            if kept is not None:
+                pct = (100.0 * kept / raw) if raw else 0.0
+                print(f"  {label:<30} {kept:>6} vagas  ({pct:>5.1f}%)  [-{dropped}]")
+
+    if result.stats:
+        eligible_by_source = Counter(job.source for job in result.jobs)
+        print("\n" + sep)
+        print("  RESUMO POR FONTE")
+        print(sep)
+        print(f"  {'Fonte':<14} {'Brutas':>7} {'Elegiv.':>8} {'Req.':>6}  Status")
+        print("  " + "-" * 68)
+        for stat in result.stats:
+            elig = eligible_by_source.get(stat.source, 0)
+            status = f"ERRO ({len(stat.errors)}): {stat.errors[0][:42]}" if stat.errors else "OK"
+            print(f"  {stat.source:<14} {stat.raw_jobs:>7} {elig:>8} {stat.requests_made:>6}  {status}")
+
+    print("\n" + sep)
     print(f"  RANKING DE AREAS -- {len(result.jobs)} vagas ({tipo_vagas})")
-    print("=" * 62)
+    print(sep)
     for row in result.ranking:
         bar = "#" * round(row["percentual"] / 2)
-        print(f"  {row['posicao']:>2}. {row['area']:<18} {row['vagas']:>4} vagas "
+        print(f"  {row['posicao']:>2}. {row['area']:<26} {row['vagas']:>4} vagas "
               f"({row['percentual']:>5.1f}%) {bar}")
-    print("=" * 62)
+    print(sep)
     print(f"\n  Area com mais anuncios coletados: {result.top_area}")
-
 
     print("\n  Arquivos gerados:")
     for label, path in result.files.items():
-        print(f"    - {label:<12} {path}")
+        print(f"    - {label:<18} {path}")
 
     errors = [e for s in result.stats for e in s.errors]
     if errors:

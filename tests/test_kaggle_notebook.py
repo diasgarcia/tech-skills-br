@@ -59,15 +59,19 @@ def test_workflows_usam_slug_sem_acentos_e_rodada_3_atualiza_notebook() -> None:
     manual = (
         ROOT / ".github" / "workflows" / "publish_kaggle_notebook.yml"
     ).read_text(encoding="utf-8")
+    action = (
+        ROOT / ".github" / "actions" / "run-kaggle-notebook" / "action.yml"
+    ).read_text(encoding="utf-8")
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
 
-    assert slug in daily
-    assert slug in manual
+    assert "uses: ./.github/actions/run-kaggle-notebook" in daily
+    assert "uses: ./.github/actions/run-kaggle-notebook" in manual
+    assert slug in action
     assert slug in readme
-    assert old_slug not in daily + manual + readme
+    assert old_slug not in daily + manual + action + readme
     assert "env.RODADA_EXECUCAO == '3'" in daily
     assert "steps.consolidation.outputs.mudou == '0' || steps.kaggle.outcome == 'success'" in daily
-    assert "kaggle kernels push --path notebooks/kaggle --timeout 900" in daily
+    assert 'kaggle kernels push --path "$NOTEBOOK_PATH" --timeout 900' in action
 
 
 @pytest.mark.parametrize("relative_path", [

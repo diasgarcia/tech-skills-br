@@ -1,14 +1,6 @@
 name: Coleta Diaria de Vagas
 
 on:
-  # Sem crons nativos: o agendador do GitHub atrasava/derrubava as runs
-  # (30min -> 5h -> drop). O gatilho agora e externo (cron-job.org chama a
-  # API de dispatch nos horarios 09:16, 14:16 e 19:16 BRT), e o botao
-  # manual continua disponivel.
-  #
-  # `origem` e `rodada` sao informados pelo cron-job.org no corpo do
-  # dispatch. Somente cron com rodada 1, 2 ou 3 e automatico; qualquer
-  # combinacao sem uma rodada valida e tratada como execucao manual.
   workflow_dispatch:
     inputs:
       origem:
@@ -33,8 +25,6 @@ on:
 jobs:
   collect:
     name: Coleta de Vagas nos Portais
-    # Separa a coleta do enriquecimento em runners/IPs distintos e evita
-    # segurar a trava do banco (`vagas-snapshot-latest`) durante a varredura.
     concurrency:
       group: vagas-collect
       cancel-in-progress: false
@@ -46,6 +36,7 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: .
 
     outputs:
       brutas: ${{ steps.collect.outputs.brutas }}
@@ -54,80 +45,69 @@ jobs:
       dia_resumo: ${{ steps.round_date.outputs.DIA_RESUMO }}
 
     steps:
-    - name: 1. Baixar repositorio
-      uses: actions/checkout@v7
+      - name: Baixar repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-    - name: 2. Registrar data da rodada
-      id: round_date
-      run: |
-        TZ=America/Sao_Paulo date +'DATA_HOJE=%d/%m/%Y%nDIA_RESUMO=%Y-%m-%d' >> "$GITHUB_OUTPUT"
+      - name: Registrar data da rodada (Brasilia)
+        id: round_date
+        run: |
+          TZ=America/Sao_Paulo date +'DATA_HOJE=%d/%m/%Y%nDIA_RESUMO=%Y-%m-%d' >> "$GITHUB_OUTPUT"
 
-    - name: 3. Configurar Python 3.12
-      uses: actions/setup-python@v7
-      with:
-        python-version: "3.12"
-        cache: 'pip'
+      - name: Configurar ambiente Python
+        uses: ./.github/actions/setup-python-env
 
-    - name: 4. Instalar dependencias
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+      - name: Baixar snapshot de referencia (planejamento LinkedIn)
+        run: |
+          if ! python scripts/release_snapshot.py download --allow-legacy; then
+            echo "::warning title=Snapshot de referencia indisponivel::Seguindo com janela padrao de 24h no LinkedIn."
+          fi
 
-    - name: 5. Baixar snapshot de referencia para planejamento incremental do LinkedIn
-      run: |
-        if ! python scripts/release_snapshot.py download --allow-legacy; then
-          echo "::warning title=Snapshot de referencia indisponivel::Seguindo com janela padrao de 24h no LinkedIn."
-        fi
-      env:
-        PYTHONPATH: .
+      - name: Coletar vagas nos portais
+        id: collect
+        env:
+          FONTES_INPUT: ${{ github.event.inputs.fontes }}
+        run: |
+          set -o pipefail
+          FLAGS=(--max-pages 200 --no-enrich --quality-gate)
+          if [ -f data/vagas.db ]; then
+            FLAGS+=(--state-db data/vagas.db)
+          fi
+          if [ -n "$FONTES_INPUT" ]; then
+            FLAGS+=(--sources $FONTES_INPUT)
+          fi
+          python main.py "${FLAGS[@]}" 2>&1 | tee /tmp/coleta.log
+          jq -er '"brutas=\(.raw_jobs)\nelegiveis=\(.eligible_jobs)"' output/collection_metrics.json >> "$GITHUB_OUTPUT"
 
-    - name: 6. Coletar todas as fontes (limite natural de paginacao de cada uma)
-      id: collect
-      run: |
-        set -o pipefail
-        # tee em vez de capturar em variavel: o log aparece ao vivo no
-        # terminal da run (captura so exibiria no final).
-        # Os defaults vivem no codigo (scraper/config.py): coleta paralela
-        # ligada e a matriz de delays por fonte (LinkedIn 1.0s; InfoJobs,
-        # Vagas.com e Solides 2.0s; demais 1.0s - medido em 05/09, ver a
-        # wiki "Limites e Bloqueios"). A CLI so passa o teto de paginas.
-        FLAGS="--max-pages 200 --no-enrich --quality-gate"
-        if [ -f data/vagas.db ]; then
-          FLAGS="$FLAGS --state-db data/vagas.db"
-        fi
-        if [ -n "${{ github.event.inputs.fontes }}" ]; then
-          FLAGS="$FLAGS --sources ${{ github.event.inputs.fontes }}"
-        fi
-        python main.py $FLAGS 2>&1 | tee /tmp/coleta.log
-        jq -er '"brutas=\(.raw_jobs)\nelegiveis=\(.eligible_jobs)"' output/collection_metrics.json >> "$GITHUB_OUTPUT"
-      env:
-        PYTHONPATH: .
+      - name: Gerar resumo da coleta
+        if: always()
+        run: python scripts/workflow_summary.py collect --metrics output/collection_metrics.json
 
-    - name: 7. Enviar artefato da coleta para consolidacao
-      uses: actions/upload-artifact@v7
-      with:
-        name: coleta-rodada-${{ github.run_id }}
-        path: |
-          output/vagas_*.csv
-          output/collection_metrics.json
-        retention-days: 1
-        if-no-files-found: error
+      - name: Enviar artefato da coleta para consolidacao
+        uses: actions/upload-artifact@v7
+        with:
+          name: coleta-rodada-${{ github.run_id }}
+          path: |
+            output/vagas_*.csv
+            output/collection_metrics.json
+          retention-days: 1
+          if-no-files-found: error
 
-    - name: Preservar dados da coleta em caso de falha
-      if: failure()
-      uses: actions/upload-artifact@v7
-      with:
-        name: recuperacao-coleta-bruta-${{ github.run_id }}
-        path: |
-          output/*.csv
-          output/collection_metrics.json
-        retention-days: 7
-        if-no-files-found: warn
+      - name: Preservar dados brutos em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: recuperacao-coleta-bruta-${{ github.run_id }}
+          path: |
+            output/*.csv
+            output/collection_metrics.json
+          retention-days: 7
+          if-no-files-found: warn
 
   scrape-and-update:
     name: Consolidacao, Enriquecimento e Publicacao
     needs: collect
-    # Libera o banco ao terminar este job, mesmo se o Pages ficar esperando.
     concurrency:
       group: vagas-snapshot-latest
       cancel-in-progress: false
@@ -135,12 +115,13 @@ jobs:
     timeout-minutes: 90
 
     permissions:
-      contents: write  # Permite que o bot do GitHub commite as novas vagas
-      pages: write     # Necessario para o artefato do Pages
+      contents: write
+      pages: write
       id-token: write
 
     env:
       GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: .
       DATA_HOJE: ${{ needs.collect.outputs.data_hoje }}
       DIA_RESUMO: ${{ needs.collect.outputs.dia_resumo }}
       BRUTAS: ${{ needs.collect.outputs.brutas }}
@@ -148,250 +129,214 @@ jobs:
 
     outputs:
       snapshot_id: ${{ steps.consolidation.outputs.snapshot_id }}
-      has_source_errors: ${{ steps.consolidation.outputs.has_source_errors }}
-      failed_sources: ${{ steps.consolidation.outputs.failed_sources }}
+      has_source_errors: ${{ steps.health.outputs.has_source_errors }}
+      failed_sources: ${{ steps.health.outputs.failed_sources }}
 
     steps:
-    - name: 1. Baixar repositorio
-      uses: actions/checkout@v7
+      - name: Baixar repositorio
+        uses: actions/checkout@v7
 
-    - name: 2. Configurar Python 3.12
-      uses: actions/setup-python@v7
-      with:
-        python-version: "3.12"
-        cache: 'pip'
+      - name: Configurar ambiente Python
+        uses: ./.github/actions/setup-python-env
 
-    - name: 3. Instalar dependencias
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+      - name: Baixar artefato da coleta
+        uses: actions/download-artifact@v8
+        with:
+          name: coleta-rodada-${{ github.run_id }}
+          path: output
 
-    - name: 4. Baixar artefato da coleta
-      uses: actions/download-artifact@v8
-      with:
-        name: coleta-rodada-${{ github.run_id }}
-        path: output
+      - name: Definir modo e rodada da execucao
+        id: run_mode
+        env:
+          ORIGEM_INPUT: ${{ github.event.inputs.origem }}
+          RODADA_INPUT: ${{ github.event.inputs.rodada }}
+        run: |
+          if [ "$ORIGEM_INPUT" = "cron" ] && { [ "$RODADA_INPUT" = "1" ] || [ "$RODADA_INPUT" = "2" ] || [ "$RODADA_INPUT" = "3" ]; }; then
+            EXECUCAO="cron"
+            RODADA_EXECUCAO="$RODADA_INPUT"
+            echo "RODADA=$RODADA_INPUT" >> "$GITHUB_ENV"
+          else
+            EXECUCAO="manual"
+            RODADA_EXECUCAO="manual"
+            echo "RODADA=manual" >> "$GITHUB_ENV"
+          fi
+          echo "EXECUCAO=$EXECUCAO" >> "$GITHUB_ENV"
+          echo "RODADA_EXECUCAO=$RODADA_EXECUCAO" >> "$GITHUB_ENV"
 
-    - name: 5. Carregar historico, consolidar novas vagas e atualizar snapshot
-      id: consolidation
-      run: |
-        set -o pipefail
-        python scripts/release_snapshot.py download --allow-legacy
-        python scripts/collection_health.py check
-        # Importa todos os CSVs da rodada, do mais antigo para o mais novo.
-        OUT_RODADA=""
-        for csv in $(ls -tr output/vagas_*.csv); do
-          OUT_RODADA=$(python scripts/import_csv.py --csv "$csv")
-          echo "$OUT_RODADA"
-        done
-        NOVAS=$(echo "$OUT_RODADA" | grep -oP 'Criadas[. ]+\K[0-9]+' | tail -1)
-        ATUALIZADAS=$(echo "$OUT_RODADA" | grep -oP 'Atualizadas[. ]+\K[0-9]+' | tail -1)
-        echo "NOVAS=${NOVAS:-0}" >> "$GITHUB_ENV"
-        echo "ATUALIZADAS=${ATUALIZADAS:-0}" >> "$GITHUB_ENV"
-        HASH_ANTES=$(sha256sum data/vagas.db | cut -d' ' -f1)
-        python -u scripts/enrich_outras_fontes.py --summary-json data/enrich-outras.json 2>&1 | tee /tmp/enrich.log
-        # Roda neste runner (IP distinto da coleta) com lote limitado e ritmo mais suave.
-        python -u scripts/enrich_descriptions.py --limit 40 --delay 2.0 --summary-json data/enrich-linkedin.json 2>&1 | tee -a /tmp/enrich.log
-        {
-          echo "## Diagnostico do enriquecimento"
-          echo
-          echo '```text'
-          grep -E 'Resumo enriquecimento|Pendencias .* por motivo' /tmp/enrich.log || true
-          echo '```'
-        } >> "$GITHUB_STEP_SUMMARY"
-        python scripts/reclassify_areas.py
-        HASH_DADOS_DEPOIS=$(sha256sum data/vagas.db | cut -d' ' -f1)
-        if [ "$HASH_ANTES" != "$HASH_DADOS_DEPOIS" ]; then
-          DADOS_MUDARAM=1
-        else
-          DADOS_MUDARAM=0
-        fi
-        python scripts/collection_health.py record
-        # Uma coleta parcial nao renova o frescor global. Isso e um aviso,
-        # nao um motivo para perder os resultados das fontes saudaveis.
-        FRESCOR=$(python scripts/collection_health.py status --max-age-hours 24 --warn-only)
-        {
-          echo "## Frescor da coleta"
-          echo
-          echo "\`$FRESCOR\`"
-        } >> "$GITHUB_STEP_SUMMARY"
-        # A partir daqui o banco nao muda: vagas.db + vagas.csv (release) e
-        # o Parquet das replicas precisam ser o mesmo snapshot da rodada.
-        python scripts/export_seed.py
-        python scripts/release_snapshot.py publish --allow-legacy
-        echo "snapshot_id=$(jq -r '.parent_sha256' data/snapshot-base.json)" >> "$GITHUB_OUTPUT"
-        ORIGEM_INPUT="$ORIGEM"
-        RODADA_INPUT="$RODADA"
-        if [ "$ORIGEM_INPUT" = "cron" ] && { [ "$RODADA_INPUT" = "1" ] || [ "$RODADA_INPUT" = "2" ] || [ "$RODADA_INPUT" = "3" ]; }; then
-          EXECUCAO="cron"
-          RODADA_EXECUCAO="$RODADA_INPUT"
-          echo "RODADA=$RODADA_INPUT" >> "$GITHUB_ENV"
-        else
-          EXECUCAO="manual"
-          RODADA_EXECUCAO="manual"
-          echo "RODADA=manual" >> "$GITHUB_ENV"
-        fi
-        echo "EXECUCAO=$EXECUCAO" >> "$GITHUB_ENV"
-        echo "RODADA_EXECUCAO=$RODADA_EXECUCAO" >> "$GITHUB_ENV"
-
-        # O relatorio e os graficos do README sao atualizados na rodada 3
-        # (19:16 BRT) ou quando a coleta e tratada como manual.
-        if [ "$EXECUCAO" = "manual" ] || [ "$RODADA_INPUT" = "3" ]; then
-          python scripts/report_db.py --dia "$DIA_RESUMO"
-          echo "ATUALIZAR_RESUMOS=1" >> "$GITHUB_ENV"
-        else
-          echo "ATUALIZAR_RESUMOS=0" >> "$GITHUB_ENV"
-        fi
-        python scripts/export_pages_data.py
-        MUDOU=0
-        [ "${NOVAS:-0}" -gt 0 ] && MUDOU=1
-        [ "${ATUALIZADAS:-0}" -gt 0 ] && MUDOU=1
-        [ "$DADOS_MUDARAM" = "1" ] && MUDOU=1
-        echo "mudou=$MUDOU" >> "$GITHUB_OUTPUT"
-        python scripts/resumo_commit.py \
-          --dia "$DIA_RESUMO" \
-          --brutas "$BRUTAS" --elegiveis "$ELEGIVEIS" \
-          --novas "$NOVAS" --atualizadas "$ATUALIZADAS" \
-          --summary-json data/enrich-outras.json --summary-json data/enrich-linkedin.json > /tmp/corpo_commit.txt
-      env:
-        PYTHONPATH: .
-        ORIGEM: ${{ github.event.inputs.origem }}
-        RODADA: ${{ github.event.inputs.rodada }}
-        DATA_HOJE: ${{ env.DATA_HOJE }}
-
-    - name: Exportar Parquet compartilhado
-      id: export_parquet
-      if: steps.consolidation.outputs.mudou == '1'
-      continue-on-error: true
-      run: |
-        python -m pip install -e '.[export]'
-        python scripts/export_dataset.py
-
-    - name: Publicar snapshot no Hugging Face
-      id: huggingface
-      if: steps.export_parquet.outcome == 'success' && vars.HF_REPO_ID != ''
-      continue-on-error: true
-      timeout-minutes: 6
-      env:
-        HF_TOKEN: ${{ secrets.HF_TOKEN }}
-        HF_REPO_ID: ${{ vars.HF_REPO_ID }}
-        SNAPSHOT_ID: ${{ steps.consolidation.outputs.snapshot_id }}
-      run: python scripts/publish_huggingface.py kaggle/vagas.parquet --snapshot-id "$SNAPSHOT_ID"
-
-    - name: Publicar snapshot no Kaggle
-      id: kaggle
-      if: steps.export_parquet.outcome == 'success'
-      continue-on-error: true
-      timeout-minutes: 12
-      env:
-        KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
-      run: |
-        python -m pip install -e '.[publish]'
-        python scripts/export_kaggle.py --publish-only
-
-    - name: Registrar falhas nas réplicas
-      if: steps.export_parquet.outcome == 'failure' || steps.huggingface.outcome == 'failure' || steps.kaggle.outcome == 'failure'
-      run: |
-        MENSAGEM="A release latest foi atualizada. Uma réplica não foi confirmada. Use o workflow Publicar Snapshot no Kaggle e Hugging Face para tentar de novo sem coleta."
-        echo "::warning title=Publicação de Parquet::$MENSAGEM"
-        echo "$MENSAGEM" >> "$GITHUB_STEP_SUMMARY"
-
-    - name: 7. Atualizar notebook diario no Kaggle
-      if: env.EXECUCAO == 'cron' && env.RODADA_EXECUCAO == '3' && (steps.consolidation.outputs.mudou == '0' || steps.kaggle.outcome == 'success')
-      continue-on-error: true
-      run: |
-        python -m pip install -e '.[publish]'
-        kaggle kernels push --path notebooks/kaggle --timeout 900
-        for tentativa in {1..90}; do
-          ESTADO=$(kaggle kernels status rafaeldiasgarcia/tech-skills-brasil-analise-diaria 2>&1)
-          echo "$ESTADO"
-
-          if echo "$ESTADO" | grep -Eqi 'status "[^"]*(complete|completed)[^"]*"'; then
-            exit 0
+          if [ "$EXECUCAO" = "manual" ] || [ "$RODADA_INPUT" = "3" ]; then
+            echo "ATUALIZAR_RESUMOS=1" >> "$GITHUB_ENV"
+          else
+            echo "ATUALIZAR_RESUMOS=0" >> "$GITHUB_ENV"
           fi
 
-          if echo "$ESTADO" | grep -Eqi 'status "[^"]*(error|failed|cancel)[^"]*"'; then
-            kaggle kernels logs rafaeldiasgarcia/tech-skills-brasil-analise-diaria || true
-            exit 1
+      - name: Baixar snapshot atual e validar qualidade da coleta
+        id: health
+        run: |
+          python scripts/release_snapshot.py download --allow-legacy
+          python scripts/collection_health.py check --no-step-summary
+          echo "HASH_ANTES=$(sha256sum data/vagas.db | cut -d' ' -f1)" >> "$GITHUB_ENV"
+
+      - name: Importar CSVs da rodada no SQLite
+        id: import
+        run: |
+          CSV_ARGS=()
+          while IFS= read -r csv; do
+            CSV_ARGS+=(--csv "$csv")
+          done < <(ls -tr output/vagas_*.csv)
+          python scripts/import_csv.py "${CSV_ARGS[@]}" --summary-json data/import-summary.json
+          jq -er '"NOVAS=\(.criadas)\nATUALIZADAS=\(.atualizadas)"' data/import-summary.json >> "$GITHUB_ENV"
+
+      - name: Enriquecer descricoes pendentes
+        id: enrich
+        run: |
+          set -o pipefail
+          python -u scripts/enrich_outras_fontes.py --summary-json data/enrich-outras.json 2>&1 | tee /tmp/enrich.log
+          python -u scripts/enrich_descriptions.py --limit 40 --delay 2.0 --summary-json data/enrich-linkedin.json 2>&1 | tee -a /tmp/enrich.log
+
+      - name: Reclassificar areas e registrar frescor da coleta
+        id: finalize_db
+        run: |
+          python scripts/reclassify_areas.py
+          HASH_DEPOIS=$(sha256sum data/vagas.db | cut -d' ' -f1)
+          MUDOU=0
+          [ "${NOVAS:-0}" -gt 0 ] && MUDOU=1
+          [ "${ATUALIZADAS:-0}" -gt 0 ] && MUDOU=1
+          [ "$HASH_ANTES" != "$HASH_DEPOIS" ] && MUDOU=1
+          echo "mudou=$MUDOU" >> "$GITHUB_OUTPUT"
+
+          python scripts/collection_health.py record
+          python scripts/collection_health.py status --max-age-hours 24 --warn-only > data/freshness.json
+
+      - name: Publicar snapshot na release latest
+        id: consolidation
+        run: |
+          python scripts/export_seed.py
+          python scripts/release_snapshot.py publish --allow-legacy
+          echo "snapshot_id=$(jq -er '.parent_sha256' data/snapshot-base.json)" >> "$GITHUB_OUTPUT"
+          echo "mudou=${{ steps.finalize_db.outputs.mudou }}" >> "$GITHUB_OUTPUT"
+
+      - name: Gerar relatorio consolidado e dados estaticos do site
+        id: reports
+        run: |
+          if [ "$ATUALIZAR_RESUMOS" = "1" ]; then
+            python scripts/report_db.py --dia "$DIA_RESUMO"
           fi
+          python scripts/export_pages_data.py
+          python scripts/resumo_commit.py \
+            --dia "$DIA_RESUMO" \
+            --brutas "$BRUTAS" --elegiveis "$ELEGIVEIS" \
+            --novas "$NOVAS" --atualizadas "$ATUALIZADAS" \
+            --summary-json data/enrich-outras.json --summary-json data/enrich-linkedin.json > /tmp/corpo_commit.txt
 
-          sleep 10
-        done
+      - name: Exportar Parquet compartilhado
+        id: export_parquet
+        if: steps.consolidation.outputs.mudou == '1'
+        continue-on-error: true
+        run: |
+          python -m pip install -e '.[export]'
+          python scripts/export_dataset.py
 
-        echo "::error title=Notebook sem confirmacao::O Kaggle nao concluiu o notebook em 15 minutos."
-        exit 1
-      env:
-        KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      - name: Publicar snapshot no Hugging Face
+        id: huggingface
+        if: steps.export_parquet.outcome == 'success' && vars.HF_REPO_ID != ''
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_REPO_ID: ${{ vars.HF_REPO_ID }}
+          SNAPSHOT_ID: ${{ steps.consolidation.outputs.snapshot_id }}
+        run: python scripts/publish_huggingface.py kaggle/vagas.parquet --snapshot-id "$SNAPSHOT_ID"
 
-    - name: 8. Preparar titulo do commit de dados
-      id: commit_title
-      run: |
-        # Somente cron com rodada valida recebe o rotulo automatico.
-        # Cron sem rodada (ou com valor invalido) usa o fluxo manual.
-        if [ "$EXECUCAO" = "cron" ]; then
-          MENSAGEM="chore(data): coleta automatizada de vagas [${DATA_HOJE}] - ${RODADA_EXECUCAO}"
-        else
-          N=$(git log --format='%s' | grep -c "coleta automatizada de vagas \[${DATA_HOJE}\] - manual" || true)
-          MENSAGEM="chore(data): coleta automatizada de vagas [${DATA_HOJE}] - manual $((N + 1))"
-        fi
-        echo "titulo=${MENSAGEM}" >> "$GITHUB_OUTPUT"
+      - name: Publicar snapshot no Kaggle
+        id: kaggle
+        if: steps.export_parquet.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          python -m pip install -e '.[publish]'
+          python scripts/export_kaggle.py --publish-only
 
-    - name: 8b. Comitar e enviar dados atualizados para o GitHub
-      uses: ./.github/actions/commit-data
-      with:
-        titulo: ${{ steps.commit_title.outputs.titulo }}
-        arquivo_corpo: /tmp/corpo_commit.txt
-        arquivos: docs/relatorios/*.md
-        ativo: ${{ env.ATUALIZAR_RESUMOS }}
+      - name: Registrar aviso em caso de falha nas replicas
+        if: steps.export_parquet.outcome == 'failure' || steps.huggingface.outcome == 'failure' || steps.kaggle.outcome == 'failure'
+        run: |
+          echo "::warning title=Publicacao de Parquet::A release latest foi atualizada, mas uma replica nao foi confirmada. Use o workflow Publicar Snapshot no Kaggle e Hugging Face para reenviar sem coleta."
 
-    - name: 9. Montar artefato do GitHub Pages
-      run: |
-        python scripts/build_pages.py
-        if [ "$ATUALIZAR_RESUMOS" = "1" ]; then
-          python scripts/export_readme_charts.py --output-dir _site/assets --dia "$DIA_RESUMO"
-        else
-          # O Pages e publicado em toda rodada para atualizar a API JSON.
-          # Preserve os graficos publicados ate a rodada 3.
-          for arquivo in vagas-habilidades-30d.svg areas-habilidades.svg skills-presenca-vagas.svg; do
-            if ! curl --fail --silent --show-error --location --retry 3 \
-              "https://diasgarcia.github.io/tech-skills-br/assets/${arquivo}" \
-              --output "_site/assets/${arquivo}"; then
-              # O terceiro grafico pode ainda nao ter sido publicado.
-              if [ "$arquivo" != "skills-presenca-vagas.svg" ]; then
-                exit 1
-              fi
-              python scripts/export_readme_charts.py --output-dir "$RUNNER_TEMP/readme-charts" --dia "$DIA_RESUMO"
-              cp "$RUNNER_TEMP/readme-charts/${arquivo}" "_site/assets/${arquivo}"
-            fi
-          done
-        fi
+      - name: Atualizar notebook diario no Kaggle
+        id: notebook
+        if: env.EXECUCAO == 'cron' && env.RODADA_EXECUCAO == '3' && (steps.consolidation.outputs.mudou == '0' || steps.kaggle.outcome == 'success')
+        continue-on-error: true
+        uses: ./.github/actions/run-kaggle-notebook
+        with:
+          kaggle_api_token: ${{ secrets.KAGGLE_API_TOKEN }}
 
-    - name: 10. Preparar artefato do GitHub Pages
-      uses: actions/upload-pages-artifact@v5
-      with:
-        path: '_site'
+      - name: Preparar titulo do commit de dados
+        id: commit_title
+        run: |
+          if [ "$EXECUCAO" = "cron" ]; then
+            MENSAGEM="chore(data): coleta automatizada de vagas [${DATA_HOJE}] - ${RODADA_EXECUCAO}"
+          else
+            N=$(git log --format='%s' | grep -c "coleta automatizada de vagas \[${DATA_HOJE}\] - manual" || true)
+            MENSAGEM="chore(data): coleta automatizada de vagas [${DATA_HOJE}] - manual $((N + 1))"
+          fi
+          echo "titulo=${MENSAGEM}" >> "$GITHUB_OUTPUT"
 
-    - name: Preservar dados para recuperacao em caso de falha
-      if: failure() || steps.consolidation.outputs.has_source_errors == 'true'
-      uses: actions/upload-artifact@v7
-      with:
-        name: recuperacao-coleta-${{ github.run_id }}
-        path: |
-          data/
-          output/*.csv
-          output/collection_metrics.json
-          seed/vagas.csv
-        retention-days: 7
-        if-no-files-found: warn
+      - name: Comitar relatorio consolidado no repositorio
+        id: commit_data
+        uses: ./.github/actions/commit-data
+        with:
+          titulo: ${{ steps.commit_title.outputs.titulo }}
+          arquivo_corpo: /tmp/corpo_commit.txt
+          arquivos: docs/relatorios/*.md
+          ativo: ${{ env.ATUALIZAR_RESUMOS }}
+
+      - name: Montar e empacotar artefato do GitHub Pages
+        id: build_pages
+        uses: ./.github/actions/build-pages-site
+        with:
+          atualizar_graficos: ${{ env.ATUALIZAR_RESUMOS == '1' && 'true' || 'false' }}
+          dia: ${{ env.DIA_RESUMO }}
+
+      - name: Gerar resumo consolidado da rodada
+        if: always()
+        run: |
+          python scripts/workflow_summary.py consolidation \
+            --metrics output/collection_metrics.json \
+            --import-summary data/import-summary.json \
+            --enrich-summary data/enrich-outras.json \
+            --enrich-summary data/enrich-linkedin.json \
+            --db data/vagas.db \
+            --freshness-json data/freshness.json \
+            --dia "$DIA_RESUMO" \
+            --execucao "${EXECUCAO:-manual}" \
+            --rodada "${RODADA_EXECUCAO:-manual}" \
+            --snapshot-id "${{ steps.consolidation.outputs.snapshot_id }}" \
+            --release-outcome "${{ steps.consolidation.outcome }}" \
+            --parquet-outcome "${{ steps.export_parquet.outcome }}" \
+            --hf-outcome "${{ steps.huggingface.outcome }}" \
+            --kaggle-outcome "${{ steps.kaggle.outcome }}" \
+            --notebook-outcome "${{ steps.notebook.outcome }}" \
+            --commit-outcome "${{ steps.commit_data.outcome }}" \
+            --pages-outcome "${{ steps.build_pages.outcome }}"
+
+      - name: Preservar dados para recuperacao em caso de falha
+        if: failure() || steps.health.outputs.has_source_errors == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: recuperacao-coleta-${{ github.run_id }}
+          path: |
+            data/
+            output/*.csv
+            output/collection_metrics.json
+            seed/vagas.csv
+          retention-days: 7
+          if-no-files-found: warn
 
   deploy-pages:
-    # Deploy interno: o push do bot usa GITHUB_TOKEN e NAO dispara o
-    # deploy_pages.yml (eventos do GITHUB_TOKEN nao criam novos workflows),
-    # entao a publicacao precisa acontecer aqui, no mesmo run.
     name: Publicar Dashboard no GitHub Pages
     needs: scrape-and-update
     concurrency:
-      # Substitui somente o deploy anterior; o snapshot ja foi salvo.
       group: vagas-pages-deploy
       cancel-in-progress: true
     runs-on: ubuntu-latest
@@ -415,7 +360,7 @@ jobs:
         with:
           snapshot_esperado: ${{ needs.scrape-and-update.outputs.snapshot_id }}
           github_token: ${{ github.token }}
-      - name: Deploy no GitHub Pages
+      - name: Publicar no GitHub Pages
         id: deployment
         if: steps.snapshot.outputs.atual == 'true'
         uses: actions/deploy-pages@v5
@@ -423,8 +368,6 @@ jobs:
   report-source-errors:
     name: Sinalizar falhas e anomalias das fontes apos as publicacoes
     needs: [scrape-and-update, deploy-pages]
-    # A falha intencional fica neste job, depois das entregas. Nao coloque
-    # exit 1 no coletor: isso impediria o job dependente de publicar o Pages.
     if: >-
       ${{ !cancelled() && needs.scrape-and-update.result == 'success'
           && needs.scrape-and-update.outputs.has_source_errors == 'true' }}
@@ -438,12 +381,11 @@ jobs:
         run: |
           printf '::error title=Coleta parcial::Falha ou anomalia nas fontes: %s. As entregas dos dados validos foram processadas antes desta verificacao.\n' "$FAILED_SOURCES"
           {
-            echo "## Rodada encerrada com falha ou anomalia de fonte"
+            echo "## Rodada parcial sinalizada apos as publicacoes"
             echo
-            printf 'Fontes com falha ou anomalia: %s\n' "$FAILED_SOURCES"
-            echo
-            echo "Esta verificacao ocorre depois da consolidacao e das publicacoes."
-            echo "Ela nao desfaz os dados salvos nem as entregas que tiveram sucesso."
-            echo "Consulte os jobs anteriores para conferir cada entrega."
+            printf -- '- **Fontes com falha ou anomalia:** `%s`\n' "$FAILED_SOURCES"
+            echo "- **Dados salvos:** todas as fontes saudaveis foram consolidadas e publicadas normalmente."
+            echo "- **Preservacao:** as vagas anteriores das fontes com falha permanecem intactas na base."
+            echo "- **Detalhes:** consulte o resumo do job **Consolidacao, Enriquecimento e Publicacao** acima."
           } >> "$GITHUB_STEP_SUMMARY"
           exit 1

@@ -10,6 +10,7 @@ on:
       - 'scraper/charts.py'
       - 'scripts/export_readme_charts.py'
       - '.github/workflows/deploy_pages.yml'
+      - '.github/actions/build-pages-site/**'
   workflow_dispatch:
     inputs:
       atualizar_graficos:
@@ -30,67 +31,48 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 20
+
     env:
       GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: .
+
     outputs:
       snapshot_id: ${{ steps.snapshot.outputs.snapshot_id }}
+
     steps:
-      - name: 1. Baixar repositorio
+      - name: Baixar repositorio
         uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - name: Configurar Python 3.12
-        uses: actions/setup-python@v7
+      - name: Configurar ambiente Python
+        uses: ./.github/actions/setup-python-env
         with:
-          python-version: "3.12"
+          instalacao: 'none'
 
-      - name: 2. Configurar GitHub Pages
+      - name: Configurar GitHub Pages
         uses: actions/configure-pages@v6
 
-      - name: 3. Montar artefato do Pages
+      - name: Baixar banco da release e exportar JSON do site
         id: snapshot
-        env:
-          ATUALIZAR_GRAFICOS: ${{ inputs.atualizar_graficos }}
         run: |
-          # O Pages publica somente arquivos estaticos. Ele usa o banco do
-          # release como entrada, sem participar do fluxo de snapshots.
           mkdir -p data
           gh release download latest --pattern 'vagas.db' --dir data --clobber
           echo "snapshot_id=$(sha256sum data/vagas.db | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           python scripts/export_pages_data.py --db data/vagas.db
-          python scripts/build_pages.py
-          if [ "$ATUALIZAR_GRAFICOS" = "true" ]; then
-            pip install --disable-pip-version-check 'matplotlib==3.11.1'
-            python scripts/export_readme_charts.py --output-dir _site/assets --db data/vagas.db
-          else
-            # Pushes de codigo preservam os graficos da ultima rodada.
-            for arquivo in vagas-habilidades-30d.svg areas-habilidades.svg skills-presenca-vagas.svg; do
-              if ! curl --fail --silent --show-error --location --retry 3 \
-                "https://diasgarcia.github.io/tech-skills-br/assets/${arquivo}" \
-                --output "_site/assets/${arquivo}"; then
-                # O terceiro grafico ainda nao existe no primeiro deploy.
-                # Inclua somente o arquivo novo, sem trocar os outros dois.
-                if [ "$arquivo" != "skills-presenca-vagas.svg" ]; then
-                  exit 1
-                fi
-                pip install --disable-pip-version-check 'matplotlib==3.11.1'
-                python scripts/export_readme_charts.py --output-dir "$RUNNER_TEMP/readme-charts" --db data/vagas.db
-                cp "$RUNNER_TEMP/readme-charts/${arquivo}" "_site/assets/${arquivo}"
-              fi
-            done
-          fi
 
-      - name: 4. Preparar artefato do Pages (_site)
-        uses: actions/upload-pages-artifact@v5
+      - name: Montar e empacotar artefato do GitHub Pages
+        id: build_pages
+        uses: ./.github/actions/build-pages-site
         with:
-          path: '_site'
+          atualizar_graficos: ${{ inputs.atualizar_graficos && 'true' || 'false' }}
+          db: data/vagas.db
+          instalar_matplotlib: 'true'
 
   deploy:
     name: Publicar site no GitHub Pages
     needs: build
     concurrency:
-      # Substitui somente o deploy anterior, sem cancelar a montagem ou a coleta.
       group: vagas-pages-deploy
       cancel-in-progress: true
     runs-on: ubuntu-latest
@@ -110,7 +92,7 @@ jobs:
         with:
           snapshot_esperado: ${{ needs.build.outputs.snapshot_id }}
           github_token: ${{ github.token }}
-      - name: 5. Publicar no GitHub Pages
+      - name: Publicar no GitHub Pages
         id: deployment
         if: steps.snapshot.outputs.atual == 'true'
         uses: actions/deploy-pages@v5

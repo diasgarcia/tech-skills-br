@@ -15,30 +15,32 @@ jobs:
       contents: read
 
     steps:
-    - uses: actions/checkout@v7
-      with:
-        persist-credentials: false
+      - name: Baixar repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
-    - name: Configurar Python 3.12
-      uses: actions/setup-python@v7
-      with:
-        python-version: "3.12"
-        cache: 'pip'
-        cache-dependency-path: |
-          requirements.txt
-          pyproject.toml
+      - name: Configurar Python 3.12
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: 'pip'
+          cache-dependency-path: |
+            requirements.txt
+            pyproject.toml
 
-    - name: Configurar Node.js para testes da interface
-      uses: actions/setup-node@v7
-      with:
-        node-version: '22'
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
 
-    - name: Instalar dependencias
-      run: |
-        python -m pip install --upgrade pip
-        pip install -e '.[dev,export]'
+      - name: Instalar dependencias de desenvolvimento
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e '.[dev,export]'
 
-    - name: Executar suite de testes
-      run: |
-        ruff check .
-        pytest -n auto -v
+      - name: Validar lint (Ruff)
+        run: ruff check .
+
+      - name: Executar suite de testes
+        run: pytest -n auto -v

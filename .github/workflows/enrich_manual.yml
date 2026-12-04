@@ -1,10 +1,6 @@
 name: Enriquecimento Manual de Vagas
 
 on:
-  # Roda so quando o responsavel dispara pelo botao "Run workflow".
-  # Usado para testar/limpar pendentes de descricao sem esperar a coleta
-  # diaria: busca descricoes vazias, sinteticas ou truncadas (500 chars)
-  # e re-extrai skills e areas.
   workflow_dispatch:
     inputs:
       limite_linkedin:
@@ -28,112 +24,100 @@ jobs:
     timeout-minutes: 120
 
     permissions:
-      contents: write  # Permite que o bot do GitHub commite as vagas atualizadas
-      pages: write     # Necessario para o artefato do Pages
+      contents: write
+      pages: write
       id-token: write
 
     env:
       GH_TOKEN: ${{ github.token }}
+      PYTHONPATH: .
 
     outputs:
       snapshot_id: ${{ steps.snapshot.outputs.snapshot_id }}
 
     steps:
-    - name: 1. Baixar repositorio
-      uses: actions/checkout@v7
+      - name: Baixar repositorio
+        uses: actions/checkout@v7
 
-    - name: 2. Configurar Python 3.12
-      uses: actions/setup-python@v7
-      with:
-        python-version: "3.12"
-        cache: 'pip'
+      - name: Configurar ambiente Python
+        uses: ./.github/actions/setup-python-env
 
-    - name: 3. Instalar dependencias
-      run: |
-        python -m pip install --upgrade pip
-        pip install -r requirements.txt
+      - name: Baixar snapshot atual da release
+        run: python scripts/release_snapshot.py download --allow-legacy
 
-    - name: 4. Carregar historico no SQLite
-      run: |
-        python scripts/release_snapshot.py download --allow-legacy
+      - name: Enriquecer descricoes pendentes
+        env:
+          LIMITE_LINKEDIN: ${{ github.event.inputs.limite_linkedin }}
+          DELAY_LINKEDIN: ${{ github.event.inputs.delay_linkedin || '2.0' }}
+        run: |
+          set -o pipefail
+          python -u scripts/enrich_outras_fontes.py --summary-json data/enrich-outras.json 2>&1 | tee /tmp/enrich.log
+          ENRICH_ARGS=(--delay "$DELAY_LINKEDIN" --summary-json data/enrich-linkedin.json)
+          if [ -n "$LIMITE_LINKEDIN" ]; then
+            ENRICH_ARGS+=(--limit "$LIMITE_LINKEDIN")
+          fi
+          python -u scripts/enrich_descriptions.py "${ENRICH_ARGS[@]}" 2>&1 | tee -a /tmp/enrich.log
 
-    - name: 5. Enriquecer descricoes pendentes
-      run: |
-        python -u scripts/enrich_outras_fontes.py --summary-json data/enrich-outras.json 2>&1 | tee /tmp/enrich.log
-        ENRICH_ARGS=(--delay "$DELAY_LINKEDIN" --summary-json data/enrich-linkedin.json)
-        if [ -n "$LIMITE_LINKEDIN" ]; then
-          ENRICH_ARGS+=(--limit "$LIMITE_LINKEDIN")
-        fi
-        python -u scripts/enrich_descriptions.py "${ENRICH_ARGS[@]}" 2>&1 | tee -a /tmp/enrich.log
-        {
-          echo "## Diagnostico do enriquecimento"
-          echo
-          echo '```text'
-          grep -E 'Resumo enriquecimento|Pendencias .* por motivo' /tmp/enrich.log || true
-          echo '```'
-        } >> "$GITHUB_STEP_SUMMARY"
-      env:
-        PYTHONPATH: .
-        LIMITE_LINKEDIN: ${{ github.event.inputs.limite_linkedin }}
-        DELAY_LINKEDIN: ${{ github.event.inputs.delay_linkedin || '2.0' }}
+      - name: Reclassificar areas pendentes
+        run: python scripts/reclassify_areas.py
 
-    - name: 6. Reclassificar areas pendentes
-      run: |
-        python scripts/reclassify_areas.py
-      env:
-        PYTHONPATH: .
+      - name: Publicar snapshot, relatorio e dados do site
+        id: snapshot
+        run: |
+          python scripts/export_seed.py
+          python scripts/report_db.py
+          python scripts/export_pages_data.py
+          python scripts/resumo_commit.py \
+            --summary-json data/enrich-outras.json \
+            --summary-json data/enrich-linkedin.json > /tmp/corpo_commit.txt
+          python scripts/release_snapshot.py publish --allow-legacy
+          echo "snapshot_id=$(jq -er '.parent_sha256' data/snapshot-base.json)" >> "$GITHUB_OUTPUT"
 
-    - name: 7. Exportar snapshot, relatorio e JSON do Pages
-      id: snapshot
-      run: |
-        python scripts/export_seed.py
-        python scripts/report_db.py
-        python scripts/export_pages_data.py
-        python scripts/resumo_commit.py --summary-json data/enrich-outras.json --summary-json data/enrich-linkedin.json > /tmp/corpo_commit.txt
-        python scripts/release_snapshot.py publish --allow-legacy
-        echo "snapshot_id=$(jq -r '.parent_sha256' data/snapshot-base.json)" >> "$GITHUB_OUTPUT"
-      env:
-        PYTHONPATH: .
+      - name: Preparar titulo do commit
+        id: commit_title
+        run: |
+          DATA_HOJE=$(TZ=America/Sao_Paulo date +'%d/%m/%Y')
+          echo "titulo=chore(data): enriquecimento manual de vagas [${DATA_HOJE}]" >> "$GITHUB_OUTPUT"
 
-    - name: 8. Preparar titulo do commit
-      id: commit_title
-      run: |
-        DATA_HOJE=$(TZ=America/Sao_Paulo date +'%d/%m/%Y')
-        echo "titulo=chore(data): enriquecimento manual de vagas [${DATA_HOJE}]" >> "$GITHUB_OUTPUT"
+      - name: Comitar relatorio consolidado no repositorio
+        id: commit_data
+        uses: ./.github/actions/commit-data
+        with:
+          titulo: ${{ steps.commit_title.outputs.titulo }}
+          arquivo_corpo: /tmp/corpo_commit.txt
+          arquivos: docs/relatorios/*.md
 
-    - name: 8b. Comitar e enviar o relatorio atualizado para o GitHub
-      uses: ./.github/actions/commit-data
-      with:
-        titulo: ${{ steps.commit_title.outputs.titulo }}
-        arquivo_corpo: /tmp/corpo_commit.txt
-        arquivos: docs/relatorios/*.md
+      - name: Montar e empacotar artefato do GitHub Pages
+        id: build_pages
+        uses: ./.github/actions/build-pages-site
+        with:
+          atualizar_graficos: 'true'
 
-    - name: 9. Montar artefato do GitHub Pages
-      run: |
-        python scripts/build_pages.py
-        python scripts/export_readme_charts.py --output-dir _site/assets
+      - name: Gerar resumo do enriquecimento
+        if: always()
+        run: |
+          python scripts/workflow_summary.py enrichment \
+            --enrich-summary data/enrich-outras.json \
+            --enrich-summary data/enrich-linkedin.json \
+            --db data/vagas.db \
+            --snapshot-id "${{ steps.snapshot.outputs.snapshot_id }}" \
+            --release-outcome "${{ steps.snapshot.outcome }}" \
+            --commit-outcome "${{ steps.commit_data.outcome }}" \
+            --pages-outcome "${{ steps.build_pages.outcome }}"
 
-    - name: 10. Preparar artefato do GitHub Pages
-      uses: actions/upload-pages-artifact@v5
-      with:
-        path: '_site'
-
-    - name: Preservar dados para recuperacao em caso de falha
-      if: failure()
-      uses: actions/upload-artifact@v7
-      with:
-        name: recuperacao-enriquecimento-${{ github.run_id }}
-        path: data/
-        retention-days: 7
-        if-no-files-found: warn
+      - name: Preservar dados para recuperacao em caso de falha
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: recuperacao-enriquecimento-${{ github.run_id }}
+          path: data/
+          retention-days: 7
+          if-no-files-found: warn
 
   deploy-pages:
-    # O push do bot usa GITHUB_TOKEN e nao dispara o deploy_pages.yml.
-    # Por isso a publicacao acontece dentro deste mesmo workflow.
     name: Publicar Dashboard no GitHub Pages
     needs: enrich
     concurrency:
-      # Substitui somente o deploy anterior; o snapshot ja foi salvo.
       group: vagas-pages-deploy
       cancel-in-progress: true
     runs-on: ubuntu-latest
@@ -157,7 +141,7 @@ jobs:
         with:
           snapshot_esperado: ${{ needs.enrich.outputs.snapshot_id }}
           github_token: ${{ github.token }}
-      - name: Deploy no GitHub Pages
+      - name: Publicar no GitHub Pages
         id: deployment
         if: steps.snapshot.outputs.atual == 'true'
         uses: actions/deploy-pages@v5

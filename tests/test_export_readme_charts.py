@@ -94,13 +94,14 @@ def test_grafico_padrao_usa_dia_de_brasilia(monkeypatch, tmp_path):
     assert references == [date(2026, 10, 6)]
 
 
+BUILD_PAGES_ACTION = ROOT / ".github" / "actions" / "build-pages-site" / "action.yml"
+
+
 @pytest.mark.parametrize("workflow", PAGES_WORKFLOWS)
 def test_todo_deploy_do_pages_inclui_os_graficos(workflow):
     content = workflow.read_text(encoding="utf-8")
 
-    gera = "python scripts/export_readme_charts.py --output-dir _site/assets"
-    preserva = "vagas-habilidades-30d.svg areas-habilidades.svg"
-    assert gera in content or preserva in content
+    assert "uses: ./.github/actions/build-pages-site" in content
 
 
 def test_rodada_3_e_coleta_manual_atualizam_relatorio_e_graficos():
@@ -111,13 +112,11 @@ def test_rodada_3_e_coleta_manual_atualizam_relatorio_e_graficos():
     end = content.index("fi", start)
     rodada_3 = content[start:end]
 
-    assert "python scripts/report_db.py" in rodada_3
     assert 'echo "ATUALIZAR_RESUMOS=1"' in rodada_3
     assert content.count("python scripts/report_db.py") == 1
-    assert content.count(
-        "python scripts/export_readme_charts.py --output-dir _site/assets"
-    ) == 1
-    assert 'python scripts/export_readme_charts.py --output-dir _site/assets --dia "$DIA_RESUMO"' in content
+    assert 'if [ "$ATUALIZAR_RESUMOS" = "1" ]; then' in content
+    assert "atualizar_graficos: ${{ env.ATUALIZAR_RESUMOS == '1' && 'true' || 'false' }}" in content
+    assert "dia: ${{ env.DIA_RESUMO }}" in content
 
 
 def test_cron_sem_rodada_valida_e_tratado_como_manual():
@@ -130,36 +129,38 @@ def test_cron_sem_rodada_valida_e_tratado_como_manual():
 
 
 def test_deploy_de_codigo_preserva_graficos_publicados():
-    workflow = PAGES_WORKFLOWS[1]
-    content = workflow.read_text(encoding="utf-8")
+    action = BUILD_PAGES_ACTION.read_text(encoding="utf-8")
 
-    assert 'if [ "$ATUALIZAR_GRAFICOS" = "true" ]; then' in content
-    assert "else\n" in content
-    assert "https://diasgarcia.github.io/tech-skills-br/assets/${arquivo}" in content
+    assert 'if [ "$ATUALIZAR_GRAFICOS" = "true" ]; then' in action
+    assert "else\n" in action
+    assert "https://diasgarcia.github.io/tech-skills-br/assets/${arquivo}" in action
 
 
-@pytest.mark.parametrize("workflow", PAGES_WORKFLOWS[:2])
-def test_preservacao_inclui_terceiro_grafico_e_primeira_publicacao(workflow):
-    content = workflow.read_text(encoding="utf-8")
+def test_preservacao_inclui_terceiro_grafico_e_primeira_publicacao():
+    action = BUILD_PAGES_ACTION.read_text(encoding="utf-8")
 
-    assert "for arquivo in vagas-habilidades-30d.svg areas-habilidades.svg skills-presenca-vagas.svg; do" in content
-    assert 'if [ "$arquivo" != "skills-presenca-vagas.svg" ]; then' in content
-    assert 'python scripts/export_readme_charts.py --output-dir "$RUNNER_TEMP/readme-charts"' in content
-    assert 'cp "$RUNNER_TEMP/readme-charts/${arquivo}" "_site/assets/${arquivo}"' in content
+    assert "for arquivo in vagas-habilidades-30d.svg areas-habilidades.svg skills-presenca-vagas.svg; do" in action
+    assert 'if [ "$arquivo" != "skills-presenca-vagas.svg" ]; then' in action
+    assert 'python scripts/export_readme_charts.py --output-dir "$RUNNER_TEMP/readme-charts"' in action
+    assert 'cp "$RUNNER_TEMP/readme-charts/${arquivo}" "_site/assets/${arquivo}"' in action
 
 
 def test_deploy_permite_regerar_graficos_sem_coleta():
     content = PAGES_WORKFLOWS[1].read_text(encoding="utf-8")
     workflow = yaml.safe_load(content)
     option = workflow[True]["workflow_dispatch"]["inputs"]["atualizar_graficos"]
-    build = next(step for step in workflow["jobs"]["build"]["steps"] if step.get("id") == "snapshot")
-    generation, preservation = build["run"].split("else\n", 1)
+    build_step = next(step for step in workflow["jobs"]["build"]["steps"] if step.get("id") == "build_pages")
+    action_text = BUILD_PAGES_ACTION.read_text(encoding="utf-8")
+    generation, preservation = action_text.split("else\n", 1)
 
     assert option["type"] == "boolean"
     assert option["default"] is False
-    assert build["env"]["ATUALIZAR_GRAFICOS"] == "${{ inputs.atualizar_graficos }}"
+    assert build_step["uses"] == "./.github/actions/build-pages-site"
+    assert build_step["with"]["atualizar_graficos"] == "${{ inputs.atualizar_graficos && 'true' || 'false' }}"
+    assert build_step["with"]["db"] == "data/vagas.db"
+    assert build_step["with"]["instalar_matplotlib"] == "true"
     assert "'matplotlib==3.11.1'" in generation
-    assert "python scripts/export_readme_charts.py --output-dir _site/assets --db data/vagas.db" in generation
+    assert 'python scripts/export_readme_charts.py --output-dir _site/assets "${CHART_ARGS[@]}"' in generation
     assert "curl --fail" in preservation
     assert "python main.py" not in content
     assert "scripts/import_csv.py" not in content
@@ -179,7 +180,8 @@ def test_enriquecimento_manual_atualiza_relatorio_e_graficos():
     content = PAGES_WORKFLOWS[2].read_text(encoding="utf-8")
 
     assert "python scripts/report_db.py" in content
-    assert "python scripts/export_readme_charts.py --output-dir _site/assets" in content
+    assert "uses: ./.github/actions/build-pages-site" in content
+    assert "atualizar_graficos: 'true'" in content
     assert "uses: ./.github/actions/commit-data" in content
     assert "arquivos: docs/relatorios/*.md" in content
 
