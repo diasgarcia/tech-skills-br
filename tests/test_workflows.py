@@ -30,7 +30,8 @@ def test_workflows_sao_yaml_validos():
 
 def test_workflows_usam_actions_compativeis_com_node_24():
     content = "\n".join(
-        path.read_text(encoding="utf-8") for path in WORKFLOW_DIR.glob("*.yml")
+        path.read_text(encoding="utf-8")
+        for path in (*WORKFLOW_DIR.glob("*.yml"), *ACTIONS_DIR.glob("*/action.yml"))
     )
 
     assert "actions/checkout@v4" not in content
@@ -72,7 +73,7 @@ def test_coleta_diaria_preserva_metricas_e_nao_mascara_falhas_com_tee():
 
     assert content.count("set -o pipefail") == 2
     assert "output/collection_metrics.json" in content
-    assert "status --max-age-hours 24 --warn-only)" in content
+    assert "status --max-age-hours 24 --warn-only > data/freshness.json" in content
 
 
 def test_falha_ou_anomalia_de_fonte_so_encerra_workflow_depois_do_pages():
@@ -80,6 +81,7 @@ def test_falha_ou_anomalia_de_fonte_so_encerra_workflow_depois_do_pages():
     jobs = yaml.safe_load(content)["jobs"]
     collection = jobs["scrape-and-update"]
     final = jobs["report-source-errors"]
+    health = next(step for step in collection["steps"] if step.get("id") == "health")
     consolidation = next(step for step in collection["steps"] if step.get("id") == "consolidation")
     recovery = next(step for step in collection["steps"] if step.get("if", "").startswith("failure()"))
 
@@ -88,12 +90,13 @@ def test_falha_ou_anomalia_de_fonte_so_encerra_workflow_depois_do_pages():
     assert "!cancelled()" in final["if"]
     assert "needs.scrape-and-update.result == 'success'" in final["if"]
     assert "needs.scrape-and-update.outputs.has_source_errors == 'true'" in final["if"]
-    assert collection["outputs"]["has_source_errors"] == "${{ steps.consolidation.outputs.has_source_errors }}"
-    assert "scripts/collection_health.py check" in consolidation["run"]
+    assert collection["outputs"]["has_source_errors"] == "${{ steps.health.outputs.has_source_errors }}"
+    assert "scripts/collection_health.py check" in health["run"]
     assert "scripts/release_snapshot.py publish" in consolidation["run"]
     exporter = next(step for step in collection["steps"] if step.get("id") == "export_parquet")
     kaggle = next(step for step in collection["steps"] if step.get("id") == "kaggle")
     hf = next(step for step in collection["steps"] if "scripts/publish_huggingface.py" in step.get("run", ""))
+    assert collection["steps"].index(health) < collection["steps"].index(consolidation)
     assert collection["steps"].index(consolidation) < collection["steps"].index(exporter)
     assert "scripts/export_dataset.py" in exporter["run"]
     assert "scripts/export_kaggle.py --publish-only" in kaggle["run"]
@@ -112,7 +115,7 @@ def test_commit_diario_recebe_o_mesmo_dia_de_brasilia_usado_no_titulo():
     assert "TZ=America/Sao_Paulo date +'DATA_HOJE=%d/%m/%Y%nDIA_RESUMO=%Y-%m-%d'" in content
     assert '--dia "$DIA_RESUMO"' in content
     assert 'python scripts/report_db.py --dia "$DIA_RESUMO"' in content
-    assert content.count('--dia "$DIA_RESUMO"') == 4
+    assert "dia: ${{ env.DIA_RESUMO }}" in content
     assert content.index("collection_health.py record") < content.index("scripts/resumo_commit.py")
 
 
@@ -158,8 +161,8 @@ def test_pages_confere_snapshot_antes_de_publicar(workflow, producer_id, deploy_
     assert deploy.get("permissions", payload.get("permissions"))["contents"] == "read"
 
 
-def test_publicacao_kaggle_continua_coordenada_com_o_banco():
-    payload = yaml.safe_load((WORKFLOW_DIR / "publish_kaggle.yml").read_text(encoding="utf-8"))
+def test_publicacao_datasets_continua_coordenada_com_o_banco():
+    payload = yaml.safe_load((WORKFLOW_DIR / "publish_datasets.yml").read_text(encoding="utf-8"))
 
     assert payload["concurrency"]["group"] == (
         "${{ inputs.destino == 'hugging-face-v2026.10.27' && 'vagas-hf-v2026.10.27' || 'vagas-snapshot-latest' }}"
@@ -225,10 +228,18 @@ def test_coleta_diaria_separa_coleta_e_enriquecimento_em_runners_distintos():
     assert any(step.get("uses") == "actions/download-artifact@v8" for step in consolidation_job["steps"])
     assert any(step.get("uses") == "./.github/actions/commit-data" for step in consolidation_job["steps"])
 
-    consolidation_step = next(
-        step for step in consolidation_job["steps"] if step.get("id") == "consolidation"
+    enrich_step = next(
+        step for step in consolidation_job["steps"] if step.get("id") == "enrich"
     )
-    assert "scripts/enrich_descriptions.py --limit 40 --delay 2.0" in consolidation_step["run"]
+    assert "scripts/enrich_descriptions.py --limit 40 --delay 2.0" in enrich_step["run"]
+    assert any(
+        "scripts/workflow_summary.py collect" in step.get("run", "")
+        for step in collect["steps"]
+    )
+    assert any(
+        "scripts/workflow_summary.py consolidation" in step.get("run", "")
+        for step in consolidation_job["steps"]
+    )
 
 
 def test_enriquecimento_manual_expoe_limite_e_delay_opcionais():
