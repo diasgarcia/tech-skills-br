@@ -444,3 +444,39 @@ test("busca abrange linhas ainda nao montadas e filtros reiniciam lista e rolage
   assert.equal(app.get("#table-vagas tbody").childNodes.length, 50);
   assert.equal(app.get("vagas-more").hidden, false);
 });
+
+test("rodape mostra base atualizada em coleta parcial em dia e atrasada quando expira", () => {
+  const app = runtime();
+  const toggled = [];
+  app.get("footer-freshness").classList.toggle = (cls, force) => toggled.push([cls, force]);
+
+  app.run(`
+    resumoData = {
+      metadados: {
+        ultima_coleta: "2026-12-04T22:16:00+00:00",
+        coleta_parcial: true,
+        estado_frescor: "em_dia"
+      }
+    };
+    initFreshness();
+  `);
+
+  assert.ok(app.get("footer-freshness").textContent.startsWith("Dados: "));
+  assert.ok(!app.get("footer-freshness").textContent.includes("atrasados"));
+  assert.ok(app.get("footer-freshness").title.includes("coleta parcial"));
+  assert.deepEqual(toggled.at(-1), ["footer-stale", false]);
+
+  app.run(`
+    resumoData = {
+      metadados: {
+        ultima_coleta: "2026-12-02T22:16:00+00:00",
+        coleta_parcial: false,
+        estado_frescor: "atrasado"
+      }
+    };
+    initFreshness();
+  `);
+
+  assert.ok(app.get("footer-freshness").textContent.startsWith("Dados atrasados: "));
+  assert.deepEqual(toggled.at(-1), ["footer-stale", true]);
+});

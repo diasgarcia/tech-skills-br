@@ -46,6 +46,82 @@ def _parse_iso_date(raw: str | date | None) -> date | None:
         return None
 
 
+def _parse_utc_timestamp(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    ts = datetime.fromisoformat(str(raw))
+    return ts.replace(tzinfo=UTC) if ts.tzinfo is None else ts.astimezone(UTC)
+
+
+def _has_healthy_source(fontes_json: str | None) -> bool:
+    if not fontes_json:
+        return False
+    try:
+        fontes = json.loads(fontes_json)
+    except (TypeError, ValueError):
+        return False
+    if not isinstance(fontes, list):
+        return False
+    return any(
+        isinstance(item, dict)
+        and not item.get("errors")
+        and int(item.get("raw_jobs") or 0) > 0
+        for item in fontes
+    )
+
+
+def _resolve_site_freshness(
+    conn, gerado_em: datetime
+) -> tuple[str | None, str | None, str, bool]:
+    has_execucoes = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'coleta_execucoes'"
+    ).fetchone()
+    if not has_execucoes:
+        return None, None, "sem_historico", False
+
+    rows = conn.execute(
+        """
+        SELECT coletada_em, escopo_completo, vagas_brutas, fontes_json
+        FROM coleta_execucoes
+        WHERE status IN ('ok', 'warning')
+        ORDER BY coletada_em DESC
+        LIMIT 50
+        """
+    ).fetchall()
+
+    ultima_coleta_dt: datetime | None = None
+    ultima_completa_dt: datetime | None = None
+    coleta_parcial = False
+
+    for raw_ts, escopo_completo, vagas_brutas, fontes_json in rows:
+        ts = _parse_utc_timestamp(raw_ts)
+        if ts is None:
+            continue
+        is_complete = bool(escopo_completo)
+        if is_complete and ultima_completa_dt is None:
+            ultima_completa_dt = ts
+        if ultima_coleta_dt is None and (
+            is_complete
+            or (int(vagas_brutas or 0) > 0 and _has_healthy_source(fontes_json))
+        ):
+            ultima_coleta_dt = ts
+            coleta_parcial = not is_complete
+        if ultima_coleta_dt is not None and ultima_completa_dt is not None:
+            break
+
+    if ultima_coleta_dt is None:
+        return None, None, "sem_historico", False
+
+    horas = (gerado_em - ultima_coleta_dt).total_seconds() / 3600
+    estado_frescor = "em_dia" if horas <= 24 else "atrasado"
+    return (
+        ultima_coleta_dt.isoformat(),
+        ultima_completa_dt.isoformat() if ultima_completa_dt is not None else None,
+        estado_frescor,
+        coleta_parcial,
+    )
+
+
 def export_all_pages_data(
     output_dir: Path | None = None, db_path: str | Path | None = None,
     *, generated_at: datetime | None = None,
@@ -71,28 +147,12 @@ def export_all_pages_data(
         if total_vagas == 0:
             logger.warning("Nenhuma vaga encontrada no banco para exportar.")
 
-        ultima_coleta = None
-        estado_frescor = "sem_historico"
-        has_execucoes = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'coleta_execucoes'"
-        ).fetchone()
-        if has_execucoes:
-            row = conn.execute(
-                """
-                SELECT coletada_em FROM coleta_execucoes
-                WHERE status IN ('ok', 'warning') AND escopo_completo = 1
-                ORDER BY coletada_em DESC LIMIT 1
-                """
-            ).fetchone()
-            if row is not None and row[0]:
-                coleta_utc = datetime.fromisoformat(str(row[0]))
-                if coleta_utc.tzinfo is None:
-                    coleta_utc = coleta_utc.replace(tzinfo=UTC)
-                else:
-                    coleta_utc = coleta_utc.astimezone(UTC)
-                ultima_coleta = coleta_utc.isoformat()
-                horas = (gerado_em - coleta_utc).total_seconds() / 3600
-                estado_frescor = "em_dia" if horas <= 24 else "atrasado"
+        (
+            ultima_coleta,
+            ultima_coleta_completa,
+            estado_frescor,
+            coleta_parcial,
+        ) = _resolve_site_freshness(conn, gerado_em)
 
         total_empresas = conn.execute(
             "SELECT COUNT(DISTINCT company) FROM vagas WHERE company IS NOT NULL"
@@ -243,6 +303,8 @@ def export_all_pages_data(
                 "data_atualizacao": gerado_em.strftime("%d/%m/%Y"),
                 "gerado_em": gerado_em.isoformat(),
                 "ultima_coleta": ultima_coleta,
+                "ultima_coleta_completa": ultima_coleta_completa,
+                "coleta_parcial": coleta_parcial,
                 "estado_frescor": estado_frescor,
                 "endpoints_disponiveis": [
                     "/api/resumo.json",

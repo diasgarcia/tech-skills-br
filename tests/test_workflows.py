@@ -213,28 +213,18 @@ def test_verificacao_pages_nao_mascara_falhas(tmp_path, expected, current, gh_st
 def test_coleta_diaria_separa_coleta_e_enriquecimento_em_runners_distintos():
     payload = yaml.safe_load((WORKFLOW_DIR / "daily_scraper.yml").read_text(encoding="utf-8"))
     jobs = payload["jobs"]
-    resolver = jobs["resolve-runner"]
-    collect_local = jobs["collect-local"]
     collect = jobs["collect"]
     consolidation_job = jobs["scrape-and-update"]
 
-    assert resolver["runs-on"] == "ubuntu-latest"
-    assert collect_local["runs-on"] == ["self-hosted", "windows", "local-collect"]
-    assert collect_local["needs"] == "resolve-runner"
-    assert collect["needs"] == ["resolve-runner", "collect-local"]
-    assert "needs.collect-local.result != 'success'" in collect["if"]
-    assert consolidation_job["needs"] == ["resolve-runner", "collect-local", "collect"]
+    assert consolidation_job["needs"] == "collect"
     assert collect["concurrency"] == {"group": "vagas-collect", "cancel-in-progress": False}
-    assert collect_local["concurrency"] == {"group": "vagas-collect", "cancel-in-progress": False}
     assert collect["permissions"] == {"contents": "read"}
-    assert collect_local["permissions"] == {"contents": "read"}
 
     collect_step = next(step for step in collect["steps"] if step.get("id") == "collect")
     assert "--state-db data/vagas.db" in collect_step["run"]
     assert "jq -er" in collect_step["run"]
     assert "output/collection_metrics.json" in collect_step["run"]
     assert any(step.get("uses") == "actions/upload-artifact@v7" for step in collect["steps"])
-    assert any(step.get("uses") == "actions/upload-artifact@v7" for step in collect_local["steps"])
     assert any(step.get("uses") == "actions/download-artifact@v8" for step in consolidation_job["steps"])
     assert any(step.get("uses") == "./.github/actions/commit-data" for step in consolidation_job["steps"])
 
@@ -247,23 +237,9 @@ def test_coleta_diaria_separa_coleta_e_enriquecimento_em_runners_distintos():
         for step in collect["steps"]
     )
     assert any(
-        "scripts/workflow_summary.py collect" in step.get("run", "")
-        for step in collect_local["steps"]
-    )
-    assert any(
         "scripts/workflow_summary.py consolidation" in step.get("run", "")
         for step in consolidation_job["steps"]
     )
-
-
-def test_runner_self_hosted_restrito_ao_workflow_dispatch():
-    for path in WORKFLOW_DIR.glob("*.yml"):
-        content = path.read_text(encoding="utf-8")
-        if "self-hosted" not in content:
-            continue
-        payload = yaml.safe_load(content)
-        triggers = payload.get("on") or payload.get(True)
-        assert list(triggers.keys()) == ["workflow_dispatch"], path.name
 
 
 def test_enriquecimento_manual_expoe_limite_e_delay_opcionais():

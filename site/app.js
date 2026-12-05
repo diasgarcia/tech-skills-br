@@ -99,9 +99,13 @@ function initFreshness() {
   const stale = meta.estado_frescor === "atrasado";
   node.textContent = stale ? `Dados atrasados: ${label}` : `Dados: ${label}`;
   node.classList.toggle("footer-stale", stale);
-  node.title = stale
-    ? "A última coleta completa válida ocorreu há mais de 24 horas."
-    : "Data e hora da última coleta completa válida.";
+  if (stale) {
+    node.title = "A última atualização válida da base ocorreu há mais de 24 horas.";
+  } else if (meta.coleta_parcial) {
+    node.title = "Data e hora da última atualização da base (coleta parcial: alguma fonte apresentou erro nesta rodada).";
+  } else {
+    node.title = "Data e hora da última coleta completa válida.";
+  }
 }
 
 document.addEventListener("DOMContentLoaded", loadData);
