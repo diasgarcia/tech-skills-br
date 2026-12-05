@@ -1,9 +1,9 @@
-# Relatório Consolidado da Base de Vagas (13670 vagas)
+# Relatório Consolidado da Base de Vagas (13671 vagas)
 
-- **Data de geração:** 04/12/2026 20:52 (Brasília)
+- **Data de geração:** 04/12/2026 21:14 (Brasília)
 - **Período coberto:** 01/01/2026 até 04/12/2026
-- **Total de vagas consolidadas:** 13670
-- **Vagas novas no dia (04/12/2026, Brasília):** 54
+- **Total de vagas consolidadas:** 13671
+- **Vagas novas no dia (04/12/2026, Brasília):** 55
 
 Os resultados descrevem os anúncios coletados. As menções identificadas não representam toda a demanda do mercado nem o número de contratações.
 
@@ -12,7 +12,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | Posição | Área | Vagas | % | Gráfico |
 |---|---|---|---|---|
 | 1 | Suporte Técnico | 4251 | 31.1% | ######.............. |
-| 2 | Engenharia de Software | 1891 | 13.8% | ###................. |
+| 2 | Engenharia de Software | 1892 | 13.8% | ###................. |
 | 3 | Infraestrutura / Redes | 1221 | 8.9% | ##.................. |
 | 4 | Service Desk / Help Desk | 942 | 6.9% | #................... |
 | 5 | Data | 858 | 6.3% | #................... |
@@ -35,7 +35,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | Região | Vagas | % | Gráfico |
 |---|---|---|---|
 | Sudeste | 7410 | 54.2% | ###########......... |
-| Sul | 2641 | 19.3% | ####................ |
+| Sul | 2642 | 19.3% | ####................ |
 | Nordeste | 1128 | 8.3% | ##.................. |
 | Centro-Oeste | 820 | 6.0% | #................... |
 | Nacional | 725 | 5.3% | #................... |
@@ -52,7 +52,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | 3 | Rio de Janeiro | 737 | 5.4% | #................... |
 | 4 | Nacional | 725 | 5.3% | #................... |
 | 5 | Porto Alegre | 570 | 4.2% | #................... |
-| 6 | Curitiba | 566 | 4.1% | #................... |
+| 6 | Curitiba | 567 | 4.1% | #................... |
 | 7 | Remoto | 548 | 4.0% | #................... |
 | 8 | Campinas | 392 | 2.9% | #................... |
 | 9 | Florianópolis | 327 | 2.4% | .................... |
@@ -63,7 +63,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | Modalidade | Vagas | % | Gráfico |
 |---|---|---|---|
 | Presencial | 5701 | 41.7% | ########............ |
-| Não informado | 5102 | 37.3% | #######............. |
+| Não informado | 5103 | 37.3% | #######............. |
 | Híbrido | 1544 | 11.3% | ##.................. |
 | Remoto | 1323 | 9.7% | ##.................. |
 
@@ -71,7 +71,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Senioridade | Vagas | % |
 |---|---|---|
-| Júnior | 9771 | 71.5% |
+| Júnior | 9772 | 71.5% |
 | Estágio | 3540 | 25.9% |
 | Aprendiz | 198 | 1.4% |
 | Trainee | 161 | 1.2% |
@@ -80,7 +80,7 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Portal | Vagas | % |
 |---|---|---|
-| linkedin | 8463 | 61.9% |
+| linkedin | 8464 | 61.9% |
 | infojobs | 1393 | 10.2% |
 | solides | 1367 | 10.0% |
 | gupy | 1017 | 7.4% |
@@ -98,22 +98,22 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | 1 | Hardware | 3271 |
 | 2 | Redes de Computadores | 3002 |
 | 3 | Inglês | 2667 |
-| 4 | Banco de Dados | 2503 |
+| 4 | Banco de Dados | 2504 |
 | 5 | Windows | 2448 |
 | 6 | Gestão de Chamados | 2428 |
-| 7 | SQL | 2350 |
+| 7 | SQL | 2351 |
 | 8 | Pacote Office | 2327 |
 | 9 | Sistemas Operacionais | 2278 |
-| 10 | Git | 1783 |
+| 10 | Git | 1784 |
 | 11 | Python | 1730 |
 | 12 | Excel | 1685 |
-| 13 | Inteligência Artificial | 1677 |
+| 13 | Inteligência Artificial | 1678 |
 | 14 | Segurança da Informação | 1549 |
-| 15 | JavaScript | 1305 |
+| 15 | JavaScript | 1306 |
 | 16 | Linux | 1294 |
 | 17 | Montagem e Manutenção de PCs | 1163 |
 | 18 | Manutenção Preventiva | 1152 |
-| 19 | Análise de Dados | 1128 |
+| 19 | Análise de Dados | 1129 |
 | 20 | Infraestrutura de TI | 1069 |
 
 ## Top 10 Empresas com Mais Vagas
