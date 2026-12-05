@@ -94,7 +94,7 @@ jobs:
       group: vagas-collect
       cancel-in-progress: false
     runs-on: [self-hosted, windows, local-collect]
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     defaults:
