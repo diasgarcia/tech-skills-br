@@ -277,3 +277,69 @@ def test_presenca_desempata_por_cobertura_e_nome(tmp_path):
     assert resumo["habilidade_entre_areas"] == {
         "nome": "B espalhada", "areas": 2, "total_areas": 2, "media_percentual": 25.0,
     }
+
+
+def test_frescor_do_site_acompanha_coleta_parcial_com_outras_fontes_saudaveis(tmp_path):
+    db_path = tmp_path / "frescor_parcial.db"
+    init_db(db_path)
+    with closing(connect_sqlite(db_path)) as conn, conn:
+        _add_vaga(conn, source="gupy", external_id="1", title="Dev Python Jr", area="Backend")
+        conn.executemany(
+            """
+            INSERT INTO coleta_execucoes (
+                run_key, coletada_em, status, escopo_completo,
+                vagas_brutas, vagas_elegiveis, requisicoes, fontes_json, alertas_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            [
+                (
+                    "completa-antiga",
+                    "2026-12-03 17:16:00",
+                    "ok",
+                    1,
+                    4000,
+                    800,
+                    120,
+                    json.dumps([{"source": "gupy", "raw_jobs": 1000, "errors": []}]),
+                    "[]",
+                ),
+                (
+                    "parcial-com-outras-ok",
+                    "2026-12-04 22:16:00",
+                    "warning",
+                    0,
+                    4200,
+                    820,
+                    110,
+                    json.dumps([
+                        {"source": "gupy", "raw_jobs": 1000, "errors": []},
+                        {"source": "linkedin", "raw_jobs": 0, "errors": ["HTTP 429"]},
+                    ]),
+                    json.dumps([{"rule": "partial_collection"}]),
+                ),
+                (
+                    "manual-so-linkedin-falho",
+                    "2026-12-04 23:50:00",
+                    "warning",
+                    0,
+                    20,
+                    5,
+                    3,
+                    json.dumps([
+                        {"source": "linkedin", "raw_jobs": 20, "errors": ["HTTP 429"]},
+                    ]),
+                    json.dumps([{"rule": "partial_collection"}]),
+                ),
+            ],
+        )
+
+    files = export_all_pages_data(
+        tmp_path / "json", db_path,
+        generated_at=datetime(2026, 12, 5, 0, 15, tzinfo=UTC),
+    )
+    meta = json.loads(files["resumo"].read_text(encoding="utf-8"))["metadados"]
+
+    assert meta["ultima_coleta"] == "2026-12-04T22:16:00+00:00"
+    assert meta["ultima_coleta_completa"] == "2026-12-03T17:16:00+00:00"
+    assert meta["coleta_parcial"] is True
+    assert meta["estado_frescor"] == "em_dia"
