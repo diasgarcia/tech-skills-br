@@ -626,3 +626,40 @@ def test_410_abaixo_do_limite_de_excesso_nao_gera_erro(total, gone_total):
 
     assert len(jobs) == valid_total
     assert collector.stats.errors == []
+
+
+def test_registro_malformado_pontual_na_listagem_e_ignorado_sem_erro(caplog):
+    valid = row("123")
+    bad_id = row("abc")
+    bad_title = row("124", CARGO="   ")
+    collector = source(FakeSession({"vagas": [valid, bad_id, bad_title], "total": 3}, detail("123")))
+
+    jobs = collector.fetch(["junior"])
+
+    assert [job.external_id for job in jobs] == ["123"]
+    assert collector.stats.errors == []
+    assert "registro ignorado sem ID ou titulo valido" in caplog.text
+
+
+def test_todos_registros_malformados_na_listagem_registram_erro():
+    collector = source(FakeSession({"vagas": [row(""), row("abc")], "total": 2}))
+
+    jobs = collector.fetch(["junior"])
+
+    assert jobs == []
+    assert len(collector.stats.errors) == 1
+    assert "2/2" in collector.stats.errors[0]
+
+
+def test_excesso_de_registros_malformados_na_listagem_registra_erro():
+    valid_rows = [row(str(i)) for i in range(1, 21)]
+    bad_rows = [row(f"bad-{i}") for i in range(1, 6)]
+    responses = [{"vagas": valid_rows + bad_rows, "total": 25}]
+    responses.extend(detail(str(i)) for i in range(1, 21))
+    collector = source(FakeSession(*responses))
+
+    jobs = collector.fetch(["junior"])
+
+    assert len(jobs) == 20
+    assert len(collector.stats.errors) == 1
+    assert "5/25" in collector.stats.errors[0]

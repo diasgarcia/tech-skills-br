@@ -28,6 +28,8 @@ API_URL = f"{SITE_URL}/assets/php/buscar-vagas-redis.php"
 DETAIL_HOSTS = frozenset({urlsplit(SITE_URL).netloc, "www.jobbol.com.br"})
 GONE_ERROR_MIN_COUNT = 5
 GONE_ERROR_RATIO = 0.20
+MALFORMED_ERROR_MIN_COUNT = 5
+MALFORMED_ERROR_RATIO = 0.20
 RESULTADOS_POR_PAGINA = 50
 FUSO_BRASIL = timezone(timedelta(hours=-3))
 
@@ -154,6 +156,8 @@ class JobbolSource(JobSource):
         self._detail_attempts = 0
         self._detail_successes = 0
         self._gone_count = 0
+        self._listing_total = 0
+        self._malformed_count = 0
         self.stats.collection_profile = f"last-{settings.jobbol_days_back}d-jsonld-v1"
 
     def fetch(self, terms: list[str]) -> list[Job]:
@@ -161,10 +165,31 @@ class JobbolSource(JobSource):
         self._detail_attempts = 0
         self._detail_successes = 0
         self._gone_count = 0
+        self._listing_total = 0
+        self._malformed_count = 0
         searches = list(self.searches) if terms == load_search_terms() else terms
         jobs = super().fetch(searches)
         self._verificar_excesso_410()
+        self._verificar_excesso_malformados()
         return jobs
+
+    def _verificar_excesso_malformados(self) -> None:
+        if not self._malformed_count or not self._listing_total:
+            return
+        if self._malformed_count == self._listing_total:
+            self._erro(
+                f"nenhum registro valido na listagem; "
+                f"{self._malformed_count}/{self._listing_total} sem ID ou titulo valido"
+            )
+            return
+        if (
+            self._malformed_count >= MALFORMED_ERROR_MIN_COUNT
+            and self._malformed_count / self._listing_total >= MALFORMED_ERROR_RATIO
+        ):
+            self._erro(
+                f"excesso de registros sem ID ou titulo valido na listagem "
+                f"({self._malformed_count}/{self._listing_total})"
+            )
 
     def _verificar_excesso_410(self) -> None:
         if not self._gone_count or not self._detail_attempts:
@@ -206,13 +231,21 @@ class JobbolSource(JobSource):
             for raw in batch:
                 if getattr(self.session, "rate_limited", False):
                     break
+                self._listing_total += 1
                 if not isinstance(raw, dict):
                     self._erro(f"{term}: registro fora do formato esperado")
                     continue
                 job_id = str(raw.get("jobkey") or "")
                 title = raw.get("CARGO") or ""
                 if not job_id.isdigit() or not isinstance(title, str) or not title.strip():
-                    self._erro(f"{term}: registro sem ID ou titulo valido")
+                    self._malformed_count += 1
+                    logger.warning(
+                        "%s: %s: registro ignorado sem ID ou titulo valido (jobkey=%r, cargo=%r)",
+                        self.name,
+                        term,
+                        raw.get("jobkey"),
+                        raw.get("CARGO"),
+                    )
                     continue
                 if job_id in seen:
                     continue

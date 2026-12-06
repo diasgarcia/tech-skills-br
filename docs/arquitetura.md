@@ -36,13 +36,20 @@ InfoJobs usa os últimos três dias. Abler e Recrutei usam a recência do sitema
 no modo diário. Essas janelas, os termos e os tetos de paginação limitam a
 cobertura; não garantem observar todos os anúncios.
 
-Cada fonte usa uma sessão HTTP própria em thread independente. Ao receber
-HTTP 429 na coleta, apenas a fonte afetada faz até duas pausas de cooldown
+Cada fonte usa uma sessão HTTP própria em thread independente. Nas demais fontes,
+ao receber HTTP 429 na coleta, apenas a fonte afetada faz até duas pausas de cooldown
 de 5 minutos por sessão e tenta novamente; na terceira ocorrência (ou quando
 o `Retry-After` excede o limite de 5 minutos), a sessão daquela fonte é
-interrompida sem esperar mais. Bloqueios definitivos (`401`/`403`) não são
-repetidos. A fonte preserva as vagas recebidas, registra o bloqueio e os
-termos pendentes (`unfetched_terms`), e as outras fontes continuam normalmente.
+interrompida sem esperar mais. No LinkedIn (delay padrão de `2,0s`), o endpoint
+`jobs-guest` apresenta `HTTP 429` intermitentes por página/requisição enquanto
+outras consultas seguem respondendo `200`; por isso a sessão usa backoff curto e
+só interrompe após 5 requisições consecutivas falharem em `429` (ou imediatamente
+se o `Retry-After` exceder o limite), preservando as vagas já coletadas de cada
+termo e avançando para o próximo. O enriquecimento do LinkedIn segue a mesma
+tolerância de até 5 `HTTP 429` consecutivos. Bloqueios definitivos (`401`/`403`)
+não são repetidos. Em caso de interrupção ou falha na maioria dos termos, a fonte
+registra o erro e os termos pendentes (`unfetched_terms`), e as outras fontes
+continuam normalmente.
 
 Jobbol usa uma listagem JSON e lê JSON-LD ou HTML nas páginas públicas de detalhe.
 A janela padrão é de três dias, com corte local antes de buscar a descrição.
@@ -64,7 +71,11 @@ Respostas `HTTP 410` pontuais no detalhe indicam anúncio já encerrado antes de
 sair do cache da listagem e são ignoradas sem erro, mantendo o cache da rodada.
 Se nenhum detalhe válido for obtido com ocorrência de `410`, ou se a taxa
 atingir pelo menos 5 casos e 20% dos detalhes consultados, o coletor registra
-erro. Respostas `HTTP 404` continuam gerando erro.
+erro. O mesmo critério de proteção vale para registros malformados pontuais na
+listagem (sem `jobkey` numérico ou `CARGO` válido): casos isolados são ignorados
+com aviso no log, mas a fonte falha se nenhum registro válido vier ou se a taxa
+atingir pelo menos 5 casos e 20% da listagem. Respostas `HTTP 404` continuam
+gerando erro.
 
 Quando o link está ausente no formato legado, a consulta usa `/vaga/{jobkey}`.
 Nesse caso, uma migração para `/vaga/{novo_id}-{slug}` exige também o histórico
