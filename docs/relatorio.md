@@ -551,10 +551,10 @@ Reorganizei a arquitetura e os pipelines de CI sem alterar as coletas diárias n
 
 ### 05/12/2026
 
-Tornei a coleta e o enriquecimento do LinkedIn tolerantes a `HTTP 429` intermitentes e protegi a Jobbol contra registros sujos pontuais na listagem:
+Tornei a coleta e o enriquecimento do LinkedIn tolerantes a `HTTP 429` intermitentes e protegi a Jobbol contra registros malformados pontuais:
 
-- Adicionei ao `PoliteSession` (`scraper/http_client.py`) o modo tolerante a `HTTP 429` intermitente (`consecutive_rate_limit_failures_to_abort`): no LinkedIn, a sessão usa backoff curto entre retries em vez de pausas de 300s e só interrompe após 5 requisições consecutivas falharem em `429` (ou se `Retry-After` exceder o limite). As demais fontes mantêm a política anterior.
-- Ajustei `DELAYS_PADRAO["linkedin"]` para `2,0s` em `scraper/config.py`, preservei as vagas obtidas antes de um `429` intermediário em `scraper/sources/linkedin.py` (registrando erro apenas em bloqueio de sessão, zero vagas com `429` ou metade ou mais dos termos sem coleta) e evitei que poucos `unfetched_terms` escalem a janela incremental de `scraper/linkedin_state.py` para `48h`/`72h`.
-- Atualizei `scripts/enrich_descriptions.py` (e `_enrich_linkedin_parallel`) para interromper o lote do LinkedIn apenas após 5 respostas `HTTP 429` consecutivas em vez de parar na primeira ocorrência.
-- Tratei registros malformados pontuais na listagem da Jobbol (sem `jobkey` numérico ou `CARGO` válido) como aviso ignorado com diagnóstico no log, mantendo erro quando nenhum registro válido é obtido ou quando a taxa atinge pelo menos 5 casos e 20% da listagem (mesmo padrão do `HTTP 410`).
-- Validei o coletor do LinkedIn ao vivo (`--max-pages 5 --no-enrich`): 1.163 vagas brutas em 140 requisições, zero erros e zero termos pendentes. Atualizei `docs/arquitetura.md`, os testes unitários e o lint (`ruff`).
+- Adicionei ao `PoliteSession` (`scraper/http_client.py`) o modo de `429` intermitente (`consecutive_rate_limit_failures_to_abort`): no LinkedIn, usa backoff curto e só interrompe após 5 requisições consecutivas em `429` (ou `Retry-After` acima do teto), mantendo o cooldown anterior nas demais fontes.
+- Ajustei `DELAYS_PADRAO["linkedin"]` de `6,0s` para `2,0s`, preservei vagas já obtidas antes de `429` em páginas intermediárias (falhando apenas em bloqueio de sessão, zero vagas com `429` ou metade ou mais dos termos sem coleta) e evitei que poucos `unfetched_terms` sem erro escalem a janela para `48h`/`72h`.
+- Atualizei `scripts/enrich_descriptions.py` e `_enrich_linkedin_parallel` para encerrar o lote do LinkedIn apenas após 5 `HTTP 429` consecutivos.
+- Na Jobbol, registros pontuais sem `jobkey` numérico ou `CARGO` válido passam a ser ignorados com aviso e diagnóstico no log, mantendo erro quando nenhum registro válido vem ou quando a taxa atinge pelo menos 5 casos e 20% da listagem.
+- Validei em coleta manual no `ubuntu-latest` (janela automática de 72h): 2.406 vagas brutas, 133 elegíveis, 74 novas, 59 atualizadas, 38 descrições do LinkedIn enriquecidas (base em 13.760 vagas) e publicações concluídas sem erros. Atualizei `docs/arquitetura.md`, os testes e a wiki (`Limites-e-Bloqueios` e `Arquitetura`).
