@@ -95,6 +95,10 @@ class JobSource(ABC):
         if term not in self.stats.unfetched_terms:
             self.stats.unfetched_terms.append(term)
 
+    def _should_record_term_http_error(self, term: str, status: int, found: list[Job]) -> bool:
+        """Define se um status >= 400 ao fim do termo deve ser registrado como erro."""
+        return True
+
     @abstractmethod
     def fetch_term(self, term: str) -> list[Job]:
         """Coleta as vagas de um unico termo de busca."""
@@ -125,7 +129,12 @@ class JobSource(ABC):
             if getattr(self.session, "rate_limited", False):
                 self._record_unfetched_term(term)
             status = getattr(self.session, "last_status_code", None)
-            if isinstance(status, int) and status >= 400 and len(self.stats.errors) == errors_before:
+            if (
+                isinstance(status, int)
+                and status >= 400
+                and len(self.stats.errors) == errors_before
+                and self._should_record_term_http_error(term, status, found)
+            ):
                 message = f"{self.name}/{term}: HTTP {status} durante a coleta."
                 logger.warning(message)
                 self.stats.errors.append(message)

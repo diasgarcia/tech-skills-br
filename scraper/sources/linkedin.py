@@ -97,6 +97,7 @@ class LinkedInSource(JobSource):
         self.stats.collection_profile = linkedin_collection_profile(self._window_seconds)
         self._known_ids = settings.linkedin_known_ids
         self._extra_match_rules: dict[str, list[str]] = {}
+        self._had_429 = False
         self._seniority_filter = (
             default_filter() if (self._known_ids and settings.only_junior) else None
         )
@@ -141,6 +142,11 @@ class LinkedInSource(JobSource):
             return False
         return known_hits > 0
 
+    def _should_record_term_http_error(self, term: str, status: int, found: list[Job]) -> bool:
+        if status == 429 and not getattr(self.session, "rate_limited", False):
+            return False
+        return True
+
     def fetch(self, terms: list[str]) -> list[Job]:
         effective, extra_match_rules = expand_linkedin_terms(
             terms,
@@ -148,8 +154,22 @@ class LinkedInSource(JobSource):
             term_match_rules=self.settings.term_match_rules,
         )
         self._extra_match_rules = extra_match_rules
+        self._had_429 = False
         ordered = self._order_terms(effective)
-        return super().fetch(ordered)
+        jobs = super().fetch(ordered)
+        if ordered and not getattr(self.session, "rate_limited", False) and not self.stats.errors:
+            if self._had_429 and not jobs:
+                message = "linkedin: nenhuma vaga obtida devido a bloqueios HTTP 429."
+                logger.warning(message)
+                self.stats.errors.append(message)
+            elif len(self.stats.unfetched_terms) >= max(1, (len(ordered) + 1) // 2):
+                message = (
+                    f"linkedin: {len(self.stats.unfetched_terms)}/{len(ordered)} "
+                    "termos ficaram sem coleta por HTTP 429."
+                )
+                logger.warning(message)
+                self.stats.errors.append(message)
+        return jobs
 
     def fetch_term(self, term: str) -> list[Job]:
         jobs: list[Job] = []
@@ -173,6 +193,24 @@ class LinkedInSource(JobSource):
             )
 
             if response is None:
+                if getattr(self.session, "last_status_code", None) == 429:
+                    self._had_429 = True
+                    if not getattr(self.session, "rate_limited", False):
+                        if page == start_page:
+                            self._record_unfetched_term(term)
+                            logger.warning(
+                                "[linkedin] '%s': HTTP 429 na pagina inicial; "
+                                "seguindo para o proximo termo.",
+                                term,
+                            )
+                        else:
+                            logger.warning(
+                                "[linkedin] '%s': HTTP 429 na pagina %d; "
+                                "preservando %d vaga(s) e seguindo para o proximo termo.",
+                                term,
+                                page + 1,
+                                len(jobs),
+                            )
                 break
 
             batch = self._parse_page(response.text, term)

@@ -248,13 +248,39 @@ def test_fetch_registra_falha_http_sem_excecao():
 
 def test_fetch_preserva_resultados_antes_de_falha_http():
     session = FakeSession([FakeHtmlResponse(LINKEDIN_HTML), None])
-    session.last_status_code = 429
+    session.last_status_code = 503
     source = LinkedInSource(session=session, settings=_settings())
 
     jobs = source.fetch(["x"])
 
     assert [job.external_id for job in jobs] == ["4422123289"]
-    assert "HTTP 429" in source.stats.errors[0]
+    assert "HTTP 503" in source.stats.errors[0]
+
+
+def test_linkedin_tolera_429_intermitente_e_continua_nos_demais_termos():
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=0,
+        max_retries=1,
+        consecutive_rate_limit_failures_to_abort=3,
+    ) as session:
+        card2 = LINKEDIN_HTML.replace("4422123289", "4422123290")
+        session.session.get = MagicMock(side_effect=[
+            MagicMock(status_code=200, text=LINKEDIN_HTML),
+            MagicMock(status_code=429, text="limite", headers={}),
+            MagicMock(status_code=429, text="limite", headers={}),
+            MagicMock(status_code=200, text=card2),
+            MagicMock(status_code=200, text=""),
+        ])
+        source = LinkedInSource(session=session, settings=_settings())
+
+        jobs = source.fetch(["primeiro", "segundo"])
+
+        assert [job.external_id for job in jobs] == ["4422123289", "4422123290"]
+        assert not session.rate_limited
+        assert source.stats.errors == []
+        assert source.stats.unfetched_terms == []
 
 
 def test_linkedin_preserva_vagas_e_para_os_demais_termos_apos_bloqueio(caplog):

@@ -435,3 +435,76 @@ def test_planejamento_linkedin_amplia_apos_pausa_sem_execucoes(tmp_path):
 
     plan_72h = plan_linkedin_collection(db_path, now=now + timedelta(hours=24))
     assert plan_72h.window_seconds == WINDOW_72H_SECONDS
+
+
+def test_linkedin_429_pontual_na_primeira_pagina_registra_termo_e_segue_coletando():
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=0,
+        max_retries=0,
+        consecutive_rate_limit_failures_to_abort=5,
+    ) as session:
+        session.session.get = MagicMock(side_effect=[
+            MagicMock(status_code=429, text="limite", headers={}),
+            MagicMock(status_code=200, text=_card_html("1")),
+            MagicMock(status_code=200, text=""),
+            MagicMock(status_code=200, text=_card_html("2")),
+            MagicMock(status_code=200, text=""),
+        ])
+        source = LinkedInSource(session=session, settings=Settings(max_pages_per_term=5))
+
+        jobs = source.fetch(["primeiro", "segundo", "terceiro"])
+
+    assert [job.external_id for job in jobs] == ["1", "2"]
+    assert not session.rate_limited
+    assert source.stats.unfetched_terms == ["primeiro"]
+    assert source.stats.errors == []
+
+
+def test_linkedin_registra_erro_quando_maioria_dos_termos_falha_com_429():
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=0,
+        max_retries=0,
+        consecutive_rate_limit_failures_to_abort=5,
+    ) as session:
+        session.session.get = MagicMock(side_effect=[
+            MagicMock(status_code=429, text="limite", headers={}),
+            MagicMock(status_code=200, text=_card_html("1")),
+            MagicMock(status_code=200, text=""),
+            MagicMock(status_code=429, text="limite", headers={}),
+        ])
+        source = LinkedInSource(session=session, settings=Settings(max_pages_per_term=5))
+
+        jobs = source.fetch(["primeiro", "segundo", "terceiro"])
+
+    assert [job.external_id for job in jobs] == ["1"]
+    assert source.stats.unfetched_terms == ["primeiro", "terceiro"]
+    assert any("2/3" in erro for erro in source.stats.errors)
+
+
+def test_planejamento_linkedin_com_poucos_termos_pendentes_mantem_24h_sem_escalar_para_48h(tmp_path):
+    db_path = tmp_path / "vagas.db"
+    init_db(db_path=db_path)
+    now = datetime(2026, 12, 5, 17, 16, tzinfo=UTC)
+
+    with closing(sqlite3.connect(db_path)) as conn:
+        _insert_run(
+            conn,
+            run_key="r-parcial-saudavel",
+            collected_at=now - timedelta(hours=5),
+            status="ok",
+            source_stats=[{
+                "source": "linkedin",
+                "raw_jobs": 600,
+                "errors": [],
+                "unfetched_terms": ["estagio ti"],
+            }],
+        )
+        conn.commit()
+
+    plan = plan_linkedin_collection(db_path, now=now)
+    assert plan.window_seconds == WINDOW_24H_SECONDS
+    assert plan.priority_terms == ("estagio ti",)

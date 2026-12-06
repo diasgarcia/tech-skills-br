@@ -76,15 +76,26 @@ def _collect_source(
     else:
         logger.debug("=== Coletando em %s (delay %.1fs) ===", source_cls.label, delay)
 
-    with PoliteSession(
-        user_agent=settings.user_agent,
-        delay_seconds=delay,
-        timeout_seconds=settings.timeout_seconds,
-        max_retries=settings.max_retries,
-        backoff_factor=settings.backoff_factor,
-        rate_limit_cooldown_seconds=settings.rate_limit_cooldown_seconds,
-        max_rate_limit_pauses=settings.max_rate_limit_pauses,
-    ) as session:
+    session_kwargs: dict = {
+        "user_agent": settings.user_agent,
+        "delay_seconds": delay,
+        "timeout_seconds": settings.timeout_seconds,
+        "max_retries": settings.max_retries,
+        "backoff_factor": settings.backoff_factor,
+    }
+    if source_name == "linkedin":
+        # O endpoint jobs-guest devolve 429 intermitentes por pagina/requisicao
+        # enquanto outras consultas na mesma sessao seguem respondendo 200.
+        # Em vez de travar 10 min e abortar a fonte na 1a falha, usa backoff
+        # curto e so interrompe a sessao apos N requisicoes seguidas com 429.
+        session_kwargs["consecutive_rate_limit_failures_to_abort"] = (
+            settings.linkedin_max_consecutive_429
+        )
+    else:
+        session_kwargs["rate_limit_cooldown_seconds"] = settings.rate_limit_cooldown_seconds
+        session_kwargs["max_rate_limit_pauses"] = settings.max_rate_limit_pauses
+
+    with PoliteSession(**session_kwargs) as session:
         source = source_cls(session, settings)
         if reportar is not None:
             source.progress_callback = reportar
@@ -108,6 +119,8 @@ def _collect_source(
         ultimo_status = session.last_status_code
         if getattr(session, "rate_limited", False):
             stats.errors.append(f"{source_name}: coleta interrompida por bloqueio HTTP 429.")
+        if source_name == "linkedin" and ultimo_status == 429 and not stats.errors:
+            ultimo_status = None
         stats.raw_jobs = len(jobs)
         stats.requests_made = requests
 
@@ -400,6 +413,7 @@ def _enrich_linkedin_parallel(jobs: list[Job], max_workers: int = 3, *, settings
         timeout_seconds=settings.timeout_seconds,
         max_retries=settings.max_retries,
         backoff_factor=settings.backoff_factor,
+        consecutive_rate_limit_failures_to_abort=settings.linkedin_max_consecutive_429,
     ) as session:
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             futures = [pool.submit(_fetch, job, session) for job in jobs]

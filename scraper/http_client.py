@@ -35,23 +35,31 @@ class PoliteSession:
         impersonate: str | None = None,
         rate_limit_cooldown_seconds: float = 0.0,
         max_rate_limit_pauses: int = 0,
+        consecutive_rate_limit_failures_to_abort: int | None = None,
     ) -> None:
         if not math.isfinite(rate_limit_cooldown_seconds) or rate_limit_cooldown_seconds < 0:
             raise ValueError("rate_limit_cooldown_seconds possui valor invalido.")
         if max_rate_limit_pauses < 0:
             raise ValueError("max_rate_limit_pauses nao pode ser negativo.")
+        if (
+            consecutive_rate_limit_failures_to_abort is not None
+            and consecutive_rate_limit_failures_to_abort < 1
+        ):
+            raise ValueError("consecutive_rate_limit_failures_to_abort deve ser maior que zero.")
         self.delay_seconds = delay_seconds
         self.timeout_seconds = timeout_seconds
         self.max_retries = max_retries
         self.backoff_factor = backoff_factor
         self.rate_limit_cooldown_seconds = rate_limit_cooldown_seconds
         self.max_rate_limit_pauses = max_rate_limit_pauses
+        self.consecutive_rate_limit_failures_to_abort = consecutive_rate_limit_failures_to_abort
         self._last_request_at = 0.0
         self.request_count = 0
         self.attempt_count = 0
         self.last_status_code: int | None = None
         self.rate_limited = False
         self._consecutive_429 = 0
+        self._consecutive_rate_limited_requests = 0
         self._rate_limit_pauses_used = 0
         self._network_errors = (requests.RequestException,)
 
@@ -136,6 +144,21 @@ class PoliteSession:
                             "HTTP 429 em %s: sessao interrompida (Retry-After=%ss acima do limite de %.0fs).",
                             url, retry_after, max_retry_after,
                         )
+                    elif self.consecutive_rate_limit_failures_to_abort is not None:
+                        # Modo tolerante a 429 intermitente: tenta novamente com
+                        # backoff curto nesta chamada e so encerra a sessao apos
+                        # N requisicoes logicas seguidas falharem com 429.
+                        if attempt >= retry_limit:
+                            self._consecutive_rate_limited_requests += 1
+                            if (
+                                self._consecutive_rate_limited_requests
+                                >= self.consecutive_rate_limit_failures_to_abort
+                            ):
+                                self.rate_limited = True
+                                logger.warning(
+                                    "HTTP 429 em %s: sessao interrompida (%d requisicoes seguidas com 429).",
+                                    url, self._consecutive_rate_limited_requests,
+                                )
                     elif self.max_rate_limit_pauses > 0 and retry_limit > 0:
                         if self._rate_limit_pauses_used < self.max_rate_limit_pauses and attempt < retry_limit:
                             self._rate_limit_pauses_used += 1
@@ -159,6 +182,7 @@ class PoliteSession:
                             )
                 else:
                     self._consecutive_429 = 0
+                    self._consecutive_rate_limited_requests = 0
                 if response.status_code < 400:
                     return response
                 if self.rate_limited or response.status_code not in RETRYABLE_STATUSES or attempt >= retry_limit:

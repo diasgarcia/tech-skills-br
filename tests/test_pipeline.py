@@ -205,6 +205,49 @@ def test_cooldown_429_de_uma_fonte_nao_interrompe_as_demais_em_paralelo(monkeypa
     assert all(kw["max_rate_limit_pauses"] == 2 for kw in kwargs_vistos)
 
 
+def test_collect_source_configura_linkedin_com_tolerancia_a_429_intermitente(monkeypatch):
+    from scraper.sources.base import JobSource as Base
+
+    kwargs_vistos = []
+
+    class LinkedInFake(Base):
+        name = "linkedin"
+        label = "LinkedIn Jobs"
+
+        def fetch_term(self, term):
+            self.session.last_status_code = 429
+            return [_vaga(source="linkedin", external_id="l1")]
+
+        def _should_record_term_http_error(self, term, status, found):
+            return status != 429
+
+    class FakePolite:
+        def __init__(self, **kw):
+            kwargs_vistos.append(kw)
+            self.request_count = 2
+            self.last_status_code = 200
+            self.rate_limited = False
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(pipeline, "PoliteSession", FakePolite)
+    monkeypatch.setattr(pipeline, "SOURCE_REGISTRY", {"linkedin": LinkedInFake})
+
+    _, jobs, stats, _, status = pipeline._collect_source(
+        "linkedin", Settings(sources=["linkedin"], search_terms=["dev junior"])
+    )
+
+    assert len(jobs) == 1
+    assert stats.errors == []
+    assert status is None
+    assert kwargs_vistos[0]["consecutive_rate_limit_failures_to_abort"] == 5
+    assert "max_rate_limit_pauses" not in kwargs_vistos[0]
+
+
 @pytest.mark.parametrize("parallel", [False, True])
 def test_falha_de_fonte_preserva_diagnostico_e_contagem_sem_parar_as_demais(monkeypatch, parallel):
     from scraper.sources.base import JobSource

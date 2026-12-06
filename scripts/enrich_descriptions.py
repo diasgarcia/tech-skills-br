@@ -47,12 +47,17 @@ from scraper.skills import default_extractor  # noqa: E402
 from scraper.sources.linkedin import DETAIL_API_URL, parse_linkedin_description  # noqa: E402
 
 logger = logging.getLogger("enrich")
+FALHAS_429_SEGUIDAS_MAX = 5
+
 
 def fetch_one_description(
     session: PoliteSession,
     lock: Lock,
     job_id: str,
     parou: threading.Event,
+    *,
+    falhas_429_seguidas: list[int] | None = None,
+    max_429_seguidos: int = FALHAS_429_SEGUIDAS_MAX,
 ) -> DetailResult:
     url = DETAIL_API_URL.format(job_id=job_id)
     status = None
@@ -63,11 +68,36 @@ def fetch_one_description(
             response = session.get(url)
             status = session.last_status_code
             if status == 429:
-                parou.set()
-                logger.warning(
-                    "429 detectado: interrompendo o lote do LinkedIn "
-                    "(a fila continua na proxima rodada)"
-                )
+                if getattr(session, "rate_limited", False):
+                    parou.set()
+                    logger.warning(
+                        "429 persistente na sessao: interrompendo o lote do LinkedIn "
+                        "(a fila continua na proxima rodada)"
+                    )
+                elif falhas_429_seguidas is not None:
+                    falhas_429_seguidas[0] += 1
+                    if falhas_429_seguidas[0] >= max_429_seguidos:
+                        parou.set()
+                        logger.warning(
+                            "%d respostas HTTP 429 seguidas: interrompendo o lote do LinkedIn "
+                            "(a fila continua na proxima rodada)",
+                            falhas_429_seguidas[0],
+                        )
+                    else:
+                        logger.warning(
+                            "429 intermitente na vaga %s (%d/%d seguidos); seguindo para a proxima.",
+                            job_id,
+                            falhas_429_seguidas[0],
+                            max_429_seguidos,
+                        )
+                else:
+                    parou.set()
+                    logger.warning(
+                        "429 detectado: interrompendo o lote do LinkedIn "
+                        "(a fila continua na proxima rodada)"
+                    )
+            elif status is not None and falhas_429_seguidas is not None:
+                falhas_429_seguidas[0] = 0
         if response is None:
             return DetailResult(status=status, reason="sem_resposta")
         description = parse_linkedin_description(response.text)
@@ -156,6 +186,7 @@ def _enrich_linkedin_connection(
     tech_map = {nome.lower(): tid for tid, nome in c.fetchall()}
     lock = Lock()
     parou = threading.Event()
+    falhas_429_seguidas = [0]
 
     with PoliteSession(
         user_agent=USER_AGENT,
@@ -163,11 +194,17 @@ def _enrich_linkedin_connection(
         timeout_seconds=12,
         max_retries=2,
         backoff_factor=1.5,
+        consecutive_rate_limit_failures_to_abort=FALHAS_429_SEGUIDAS_MAX,
     ) as session:
         with ThreadPoolExecutor(max_workers=max_workers) as pool:
             futures = {
                 pool.submit(
-                    fetch_one_description, session, lock, ext_id, parou
+                    fetch_one_description,
+                    session,
+                    lock,
+                    ext_id,
+                    parou,
+                    falhas_429_seguidas=falhas_429_seguidas,
                 ): (db_id, ext_id, title, url, location, workplace, workplace_declared)
                 for db_id, ext_id, title, url, location, workplace, workplace_declared
                 in jobs_to_enrich

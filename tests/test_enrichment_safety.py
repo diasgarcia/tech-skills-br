@@ -249,17 +249,59 @@ def test_outras_fontes_remove_vaga_quando_detalhe_confirma_contexto_fora_de_ti(d
 
 
 def test_linkedin_429_distingue_nao_tentadas_de_http_real(database_factory, monkeypatch):
-    path = database_factory(count=5)
+    limite = linkedin.FALHAS_429_SEGUIDAS_MAX
+    path = database_factory(count=limite + 2)
     session = FakeSession(status=429)
     monkeypatch.setattr(linkedin, "PoliteSession", lambda **kwargs: session)
 
     summary = linkedin.enrich_linkedin_jobs(db_path=path, max_workers=3)
 
-    assert len(session.calls) == summary.attempted == 1
-    assert summary.selected == summary.pending == 5
-    assert summary.skipped == 4
-    assert summary.reasons == {"http_429": 1, "lote_interrompido_apos_429": 4}
+    assert len(session.calls) == summary.attempted == limite
+    assert summary.selected == summary.pending == limite + 2
+    assert summary.skipped == 2
+    assert summary.reasons == {"http_429": limite, "lote_interrompido_apos_429": 2}
     assert all(row[3] == 0 for row in _rows(path))
+
+
+def test_linkedin_429_intermitente_continua_enriquecendo_apos_sucesso(database_factory, monkeypatch):
+    path = database_factory(count=4)
+
+    class IntermittentSession:
+        def __init__(self, **kwargs):
+            self.calls = []
+            self.last_status_code = None
+            self.rate_limited = False
+            self._outcomes = iter([
+                (429, None),
+                (200, '<div class="show-more-less-html__markup">Vaga backend Python e SQL em equipe de TI.</div>'),
+                (429, None),
+                (200, '<div class="show-more-less-html__markup">Vaga backend Java e Docker em equipe de TI.</div>'),
+            ])
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def get(self, url):
+            self.calls.append(url)
+            status, body = next(self._outcomes)
+            self.last_status_code = status
+            if body is None:
+                return None
+            return type("Resp", (), {"status_code": status, "text": body})()
+
+    session = IntermittentSession()
+    monkeypatch.setattr(linkedin, "PoliteSession", lambda **kwargs: session)
+
+    summary = linkedin.enrich_linkedin_jobs(db_path=path, max_workers=1)
+
+    assert len(session.calls) == 4
+    assert summary.enriched == 2
+    assert summary.pending == 2
+    assert summary.skipped == 0
+    assert summary.reasons == {"http_429": 2}
 
 
 def test_outras_429_distingue_nao_tentadas_e_checa_a_parada_dentro_do_lock(database_factory, caplog):
@@ -385,7 +427,9 @@ def test_resumo_estruturado_rejeita_fontes_repetidas(tmp_path):
 
 @pytest.mark.parametrize("module,source", [(linkedin, "linkedin"), (outras, "gupy")])
 def test_enriquecedor_grava_resumo_da_propria_execucao(database_factory, monkeypatch, tmp_path, module, source):
-    path = database_factory(source=source, count=2)
+    expected_attempted = linkedin.FALHAS_429_SEGUIDAS_MAX if module is linkedin else 1
+    total = expected_attempted + 1
+    path = database_factory(source=source, count=total)
     output = tmp_path / "enrich.json"
     session = FakeSession(status=429)
     monkeypatch.setattr(module, "PoliteSession", lambda **kwargs: session)
@@ -396,6 +440,7 @@ def test_enriquecedor_grava_resumo_da_propria_execucao(database_factory, monkeyp
         module.enriquecer(db_path=path, fonte="gupy", summary_path=output)
     counts = read_summaries([output])[source]
 
-    assert counts["selected"] == counts["pending"] == 2
-    assert counts["attempted"] == counts["skipped"] == 1
+    assert counts["selected"] == counts["pending"] == total
+    assert counts["attempted"] == expected_attempted
+    assert counts["skipped"] == 1
     assert counts["enriched"] == 0

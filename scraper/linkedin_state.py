@@ -96,7 +96,7 @@ def _entry_unfetched_terms(entry: dict) -> tuple[str, ...]:
 
 
 def _is_healthy_linkedin_entry(entry: dict, had_anomaly: bool) -> bool:
-    return not (entry.get("errors") or had_anomaly or _entry_unfetched_terms(entry))
+    return not (entry.get("errors") or had_anomaly)
 
 
 def _recent_linkedin_runs(
@@ -227,10 +227,11 @@ def plan_linkedin_collection(
         )
 
     elapsed_hours = (reference_now - collected_at).total_seconds() / 3600
-    window, reason = _window_for_elapsed(elapsed_hours, allow_short=True)
+    window, reason = _window_for_elapsed(elapsed_hours, allow_short=not unfetched_terms)
     return LinkedInPlan(
         window_seconds=window,
         collection_profile=linkedin_collection_profile(window),
         known_ids=known_ids,
+        priority_terms=unfetched_terms,
         reason=reason,
     )

@@ -516,3 +516,61 @@ def test_cooldown_429_nao_dorme_em_post_nao_idempotente(monkeypatch):
         assert session.post("https://example.com/op") is None
         assert session.attempt_count == 1
         sleep.assert_not_called()
+
+
+def test_429_intermitente_tolera_falha_pontual_e_reseta_apos_200(monkeypatch):
+    sleep = MagicMock()
+    monkeypatch.setattr(time, "sleep", sleep)
+    ok = MagicMock(status_code=200)
+    limited = MagicMock(status_code=429, headers={}, text="limite")
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=1.5,
+        max_retries=1,
+        consecutive_rate_limit_failures_to_abort=3,
+    ) as session:
+        session.session.get = MagicMock(
+            side_effect=[
+                limited, limited,  # 1a requisicao falha com 429 (streak=1)
+                limited, limited,  # 2a requisicao falha com 429 (streak=2)
+                ok,                # 3a responde 200 -> zera streak
+                limited, limited,  # 4a falha (streak=1)
+                limited, limited,  # 5a falha (streak=2)
+                limited, limited,  # 6a falha (streak=3 -> aborta sessao)
+            ]
+        )
+
+        assert session.get("https://example.com/1") is None
+        assert not session.rate_limited
+        assert session.get("https://example.com/2") is None
+        assert not session.rate_limited
+        assert session.get("https://example.com/3") is ok
+        assert not session.rate_limited
+        assert session.get("https://example.com/4") is None
+        assert session.get("https://example.com/5") is None
+        assert not session.rate_limited
+        assert session.get("https://example.com/6") is None
+        assert session.rate_limited
+        assert session.get("https://example.com/7") is None
+        assert session.session.get.call_count == 11
+
+
+def test_429_intermitente_ainda_aborta_em_retry_after_longo(monkeypatch):
+    sleep = MagicMock()
+    monkeypatch.setattr(time, "sleep", sleep)
+    with PoliteSession(
+        user_agent="t",
+        delay_seconds=0,
+        backoff_factor=1.5,
+        max_retries=2,
+        consecutive_rate_limit_failures_to_abort=5,
+    ) as session:
+        session.session.get = MagicMock(
+            return_value=MagicMock(status_code=429, headers={"Retry-After": "3600"}, text="limite")
+        )
+
+        assert session.get("https://example.com/1") is None
+        assert session.rate_limited
+        assert session.attempt_count == 1
+        sleep.assert_not_called()

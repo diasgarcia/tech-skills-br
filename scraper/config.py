@@ -197,11 +197,11 @@ def workplace_override(source: str, external_id: str) -> str:
 
 
 # Matriz de delays da rodada padrao (wiki "Limites e Bloqueios").
-# LinkedIn 6.0s (evita HTTP 429 por rajada no endpoint jobs-guest;
-# medido em 04/12), InfoJobs 2.0s (bloqueio suave), Vagas.com 2.0s
-# (Cloudflare), Solides 2.0s e as demais 1.0s-1.5s.
+# LinkedIn 2.0s (com tolerancia a 429 intermitente por pagina/termo),
+# InfoJobs 2.0s (bloqueio suave), Vagas.com 2.0s (Cloudflare),
+# Solides 2.0s e as demais 1.0s-1.5s.
 DELAYS_PADRAO: dict[str, float] = {
-    "linkedin": 6.0,
+    "linkedin": 2.0,
     "infojobs": 2.0,
     "vagas": 2.0,
     "solides": 2.0,
@@ -238,7 +238,7 @@ class Settings:
 
     # Delay por fonte: sobrescreve o delay padrao para a fonte indicada.
     # A matriz e o padrao da rodada (ver a wiki "Limites e Bloqueios"):
-    # LinkedIn 6.0s (evita HTTP 429 por rajada), InfoJobs e Vagas.com 2.0s
+    # LinkedIn 2.0s (tolerante a 429 intermitente), InfoJobs e Vagas.com 2.0s
     # (bloqueio suave e Cloudflare), Solides 2.0s e as demais 1.0s-1.5s.
     # Os flags da CLI sobrescrevem por cima quando usados.
     source_delays: dict[str, float] = field(
@@ -284,10 +284,11 @@ class Settings:
     linkedin_known_ids: frozenset[str] = field(default_factory=frozenset)
     linkedin_priority_terms: tuple[str, ...] = ()
     linkedin_known_pages_stop: int = 2
+    linkedin_max_consecutive_429: int = 5
 
     def __post_init__(self) -> None:
         for name in ("page_size", "start_page", "max_pages_per_term", "abler_days_back", "recrutei_days_back",
-                     "jobbol_days_back", "linkedin_window_seconds"):
+                     "jobbol_days_back", "linkedin_window_seconds", "linkedin_max_consecutive_429"):
             if getattr(self, name) < 1:
                 raise ValueError(f"{name} deve ser maior que zero.")
         if self.linkedin_known_pages_stop < 0:
