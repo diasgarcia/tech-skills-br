@@ -182,14 +182,23 @@ da rodada, mesmo quando algum anúncio informa uma data de publicação futura.
 
 Senioridade e região ausentes não são convertidas em Júnior ou Brasil. A inferência de modalidade segue as regras por fonte descritas abaixo. Denominador zero produz percentual zero sem alterar a contagem publicada.
 
-No LinkedIn, uma cidade informa localização, não modalidade. O projeto usa o rótulo
-do portal quando ele aparece no HTML e aceita texto explícito no título ou na
-descrição. Sem esses sinais, a modalidade fica como `Não informado`.
+No LinkedIn, uma cidade informa localização, não modalidade. Na coleta automática
+(HTML público, sem login), o rótulo oficial muitas vezes não aparece; nesses casos,
+o sistema aceita apenas sinais explícitos no título ou na descrição (`workplace_declared = 0`)
+ou salva `Não informado`. Atividades como suporte remoto e presencial não definem
+o regime do trabalhador.
 
-`workplace_declared` distingue o campo oficial de uma inferência. Correções
-conferidas por vaga ficam em `workplace_overrides.yml`. O HTML público pode
-omitir o rótulo que aparece na página autenticada. Atividades como suporte
-remoto e presencial não definem o regime do trabalhador.
+Para recuperar os rótulos oficiais exibidos apenas na página autenticada, a modalidade
+das vagas do LinkedIn é atualizada periodicamente por um script executado localmente
+pelo mantenedor (fora do repositório), que requer login em uma conta do LinkedIn:
+
+- Seleciona vagas do LinkedIn ainda sem rótulo oficial (`workplace_declared = 0`), priorizando `Não informado` e depois revisando as inferidas por texto.
+- Quando encontra o rótulo oficial (`Presencial`, `Híbrido` ou `Remoto`), grava em `workplace_type` e marca `workplace_declared = 1`, sobrescrevendo qualquer inferência anterior divergente.
+- Quando a página autenticada não traz rótulo oficial, o banco principal não é alterado (preserva-se a inferência por texto ou `Não informado`, mantendo `workplace_declared = 0`) e a vaga é marcada em um controle local para não ser consultada de novo.
+- Ao final, o `vagas.db` atualizado é publicado na release para atualizar o painel e os datasets.
+
+`workplace_declared` distingue o campo oficial de uma inferência. Correções manuais
+conferidas por vaga ficam em `workplace_overrides.yml`.
 
 Esse tratamento conservador da cidade é específico do LinkedIn. Nas demais
 fontes, o fallback geral ainda pode inferir Presencial a partir de uma cidade.

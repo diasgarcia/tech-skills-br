@@ -568,3 +568,13 @@ Ampliei a inferência de modalidade do LinkedIn a partir das descrições (`scra
 - Adicionei padrões explícitos observados nas descrições do LinkedIn sem modalidade (`<UF> presencial`, `<UF> on site`, `buscando estagiário presencial`, `regime de contratação CLT presencial`, `segunda a sexta ... presencial`, `local e jornada presencial`, escalas híbridas como `1 vez por semana presencial` / `3x na semana presencialmente`, `posição remota` e `estágio em home office`), preservando bloqueios contra falsos positivos (`presencial ou remoto`, `ginástica laboral presencial e online`, atividades de suporte e benefícios).
 - Apliquei `scripts/reclassify_workplaces.py` sobre as 8.542 vagas do LinkedIn no snapshot (com backup local): **377 vagas resgatadas** de `Não informado` (357 Presencial, 12 Híbrido e 8 Remoto), zero alterações nas 3.405 já classificadas; `Não informado` caiu de 37,4% (5.143) para 34,6% (4.766) na base de 13.764 vagas.
 - Publiquei e confirmei o novo snapshot na release `latest`, regenerei o relatório consolidado, cobri os novos casos em `tests/test_workplace.py` e validei testes e `ruff`.
+
+---
+
+### 07/12/2026
+
+Documentei a coleta local autenticada de modalidades do LinkedIn e atualizei a base consolidada:
+
+- Executei localmente, com sessão autenticada no LinkedIn (script mantido fora do repositório), a verificação dos rótulos oficiais sobre as vagas do LinkedIn com `workplace_declared = 0` — priorizando `Não informado` e revisando também as modalidades inferidas por texto.
+- Nas 8.542 vagas do LinkedIn no snapshot, **8.128 (95,2%)** passaram a ter rótulo oficial (`workplace_declared = 1`: 5.513 Presencial, 1.450 Híbrido e 1.165 Remoto); vagas sem rótulo oficial mantiveram a inferência por texto (184) ou `Não informado` (230 — 2,7%), sempre com `workplace_declared = 0`.
+- Publiquei o banco atualizado na release `latest`, atualizei o GitHub Pages e os datasets, e registrei as regras em `docs/arquitetura.md` e na wiki (`Classificacao`, `Modelo-de-Dados` e `Escopo-e-Limitacoes`).
