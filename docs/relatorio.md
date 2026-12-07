@@ -558,3 +558,13 @@ Tornei a coleta e o enriquecimento do LinkedIn tolerantes a `HTTP 429` intermite
 - Atualizei `scripts/enrich_descriptions.py` e `_enrich_linkedin_parallel` para encerrar o lote do LinkedIn apenas após 5 `HTTP 429` consecutivos.
 - Na Jobbol, registros pontuais sem `jobkey` numérico ou `CARGO` válido passam a ser ignorados com aviso e diagnóstico no log, mantendo erro quando nenhum registro válido vem ou quando a taxa atinge pelo menos 5 casos e 20% da listagem.
 - Validei em coleta manual no `ubuntu-latest` (janela automática de 72h): 2.406 vagas brutas, 133 elegíveis, 74 novas, 59 atualizadas, 38 descrições do LinkedIn enriquecidas (base em 13.760 vagas) e publicações concluídas sem erros. Atualizei `docs/arquitetura.md`, os testes e a wiki (`Limites-e-Bloqueios` e `Arquitetura`).
+
+---
+
+### 06/12/2026
+
+Ampliei a inferência de modalidade do LinkedIn a partir das descrições (`scraper/workplace.py`) e apliquei a reclassificação retroativa na base consolidada:
+
+- Adicionei padrões explícitos observados nas descrições do LinkedIn sem modalidade (`<UF> presencial`, `<UF> on site`, `buscando estagiário presencial`, `regime de contratação CLT presencial`, `segunda a sexta ... presencial`, `local e jornada presencial`, escalas híbridas como `1 vez por semana presencial` / `3x na semana presencialmente`, `posição remota` e `estágio em home office`), preservando bloqueios contra falsos positivos (`presencial ou remoto`, `ginástica laboral presencial e online`, atividades de suporte e benefícios).
+- Apliquei `scripts/reclassify_workplaces.py` sobre as 8.542 vagas do LinkedIn no snapshot (com backup local): **377 vagas resgatadas** de `Não informado` (357 Presencial, 12 Híbrido e 8 Remoto), zero alterações nas 3.405 já classificadas; `Não informado` caiu de 37,4% (5.143) para 34,6% (4.766) na base de 13.764 vagas.
+- Publiquei e confirmei o novo snapshot na release `latest`, regenerei o relatório consolidado, cobri os novos casos em `tests/test_workplace.py` e validei testes e `ruff`.

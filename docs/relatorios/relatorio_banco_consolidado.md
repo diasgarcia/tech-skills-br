@@ -1,6 +1,6 @@
 # Relatório Consolidado da Base de Vagas (13764 vagas)
 
-- **Data de geração:** 06/12/2026 19:26 (Brasília)
+- **Data de geração:** 06/12/2026 23:08 (Brasília)
 - **Período coberto:** 01/01/2026 até 06/12/2026
 - **Total de vagas consolidadas:** 13764
 - **Vagas novas no dia (06/12/2026, Brasília):** 4
@@ -38,8 +38,8 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | Sul | 2660 | 19.3% | ####................ |
 | Nordeste | 1133 | 8.2% | ##.................. |
 | Centro-Oeste | 830 | 6.0% | #................... |
-| Nacional | 727 | 5.3% | #................... |
-| Remoto Nacional | 550 | 4.0% | #................... |
+| Nacional | 722 | 5.2% | #................... |
+| Remoto Nacional | 555 | 4.0% | #................... |
 | Norte | 341 | 2.5% | .................... |
 | Não informado | 62 | 0.5% | .................... |
 
@@ -50,10 +50,10 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 | 1 | São Paulo | 3601 | 26.2% | #####............... |
 | 2 | Belo Horizonte | 908 | 6.6% | #................... |
 | 3 | Rio de Janeiro | 741 | 5.4% | #................... |
-| 4 | Nacional | 727 | 5.3% | #................... |
+| 4 | Nacional | 722 | 5.2% | #................... |
 | 5 | Curitiba | 572 | 4.2% | #................... |
 | 6 | Porto Alegre | 571 | 4.1% | #................... |
-| 7 | Remoto | 550 | 4.0% | #................... |
+| 7 | Remoto | 555 | 4.0% | #................... |
 | 8 | Campinas | 399 | 2.9% | #................... |
 | 9 | Florianópolis | 329 | 2.4% | .................... |
 | 10 | Brasília | 295 | 2.1% | .................... |
@@ -62,10 +62,10 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Modalidade | Vagas | % | Gráfico |
 |---|---|---|---|
-| Presencial | 5741 | 41.7% | ########............ |
-| Não informado | 5143 | 37.4% | #######............. |
-| Híbrido | 1552 | 11.3% | ##.................. |
-| Remoto | 1328 | 9.6% | ##.................. |
+| Presencial | 6098 | 44.3% | #########........... |
+| Não informado | 4766 | 34.6% | #######............. |
+| Híbrido | 1564 | 11.4% | ##.................. |
+| Remoto | 1336 | 9.7% | ##.................. |
 
 ## Distribuição por Nível de Entrada
 
