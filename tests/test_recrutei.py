@@ -243,6 +243,58 @@ def test_parse_page_ignora_mencoes_soltas_de_home_office_na_descricao():
     assert job.location == "Brasília, DF"
 
 
+@pytest.mark.parametrize(
+    ("modelo_html", "local_html", "expected_workplace", "expected_declared", "expected_location"),
+    [
+        ("Remoto", "Remoto", "Remoto", True, ""),
+        ("Híbrido", "São Paulo, SP", "Híbrido", True, "São Paulo, SP"),
+        ("Presencial", "São José dos Pinhais, PR", "Presencial", True, "São José dos Pinhais, PR"),
+        ("Não informado", "Curitiba, PR", "Não informado", False, "Curitiba, PR"),
+    ],
+)
+def test_parse_page_le_datablock_novo_modelo_e_local(
+    modelo_html, local_html, expected_workplace, expected_declared, expected_location
+):
+    html = f"""
+    <html><head>
+    <script type="application/ld+json">
+    {{
+     "@context": "https://schema.org",
+     "@type": "JobPosting",
+     "title": "Desenvolvedor Backend Junior",
+     "description": "Desenvolvedor Perfil Jr .NET",
+     "datePosted": "2026-12-08T16:10:44.000000Z",
+     "hiringOrganization": {{"@type": "Organization", "name": "Digisystem"}},
+     "jobLocation": {{"@type": "Place", "address": {{
+       "@type": "PostalAddress", "addressLocality": "",
+       "addressRegion": "", "addressCountry": "Brasil"}}}}
+    }}
+    </script>
+    </head><body>
+    <div class="d2-datablock__cell">
+      <span class="d2-datablock__label">Regime</span>
+      <span class="d2-datablock__value">CLT</span>
+    </div>
+    <div class="d2-datablock__cell">
+      <span class="d2-datablock__label">Modelo</span>
+      <span class="d2-datablock__value">{modelo_html}</span>
+    </div>
+    <div class="d2-datablock__cell">
+      <span class="d2-datablock__label">Local</span>
+      <span class="d2-datablock__value">{local_html}</span>
+    </div>
+    </body></html>
+    """
+    src = _source()
+
+    job = src._parse_page(html, VAGA_URL)
+
+    assert job is not None
+    assert job.workplace_type == expected_workplace
+    assert job.workplace_declared is expected_declared
+    assert job.location == expected_location
+
+
 def test_vid_da_url_aceita_numerico_e_uuid():
     uuid_url = (
         "https://empregos.recrutei.com.br/vaga/anonimo/7b2d9a38-9099-439b-873e-917a82d70feb"

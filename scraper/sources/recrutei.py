@@ -31,6 +31,7 @@ Detalhes descobertos testando ao vivo:
 
 from __future__ import annotations
 
+import html as html_lib
 import json
 import logging
 import re
@@ -227,9 +228,10 @@ class RecruteiSource(JobSource):
             uf = endereco.get("addressRegion") or ""
             location = ", ".join(p for p in (cidade, uf) if p)
 
-            # A modalidade/lugar fica no bloco do header da pagina, e nao no
-            # JSON-LD (que costuma vir sem address para vagas remotas).
-            workplace = self._modalidade_do_header(
+            # A modalidade/lugar fica no bloco estruturado d2-datablock__cell
+            # (layout atual) ou no header legado <h6>, e nao no JSON-LD (que
+            # costuma vir sem address para vagas remotas).
+            workplace, workplace_declared = self._modalidade_da_pagina(
                 html, title, data.get("description") or ""
             )
             if not location:
@@ -248,16 +250,49 @@ class RecruteiSource(JobSource):
                 description=data.get("description") or "",
                 location=location,
                 workplace_type=workplace,
+                workplace_declared=workplace_declared,
                 published_date=published,
                 search_term="sitemap" if "sitemap" in url else "listing",
             )
         return None
 
     @staticmethod
+    def _campo_datablock(html: str, label: str) -> str:
+        """Extrai o valor de uma celula ``d2-datablock__cell`` pelo rotulo."""
+        alvo = normalize(label)
+        for m in re.finditer(
+            r'<div[^>]*class="[^"]*d2-datablock__cell[^"]*"[^>]*>(.*?)</div>',
+            html,
+            re.S,
+        ):
+            bloco = m.group(1)
+            lbl_m = re.search(
+                r'<span[^>]*class="[^"]*d2-datablock__label[^"]*"[^>]*>(.*?)</span>',
+                bloco,
+                re.S,
+            )
+            val_m = re.search(
+                r'<span[^>]*class="[^"]*d2-datablock__value[^"]*"[^>]*>(.*?)</span>',
+                bloco,
+                re.S,
+            )
+            if not lbl_m or not val_m:
+                continue
+            lbl_txt = html_lib.unescape(
+                re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", lbl_m.group(1)))
+            ).strip()
+            if normalize(lbl_txt) != alvo:
+                continue
+            return html_lib.unescape(
+                re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", val_m.group(1)))
+            ).strip()
+        return ""
+
+    @staticmethod
     def _texto_do_header(html: str) -> str:
-        """Texto do bloco do header da vaga (<h6 ... text-center pb-2> com o
-        icone de mapa), onde o portal coloca "Remoto"/"Hibrido"/"Presencial"
-        ou a cidade. Devolve "" quando o bloco nao existe."""
+        """Texto do bloco legado do header da vaga (<h6 ... text-center pb-2>
+        com o icone de mapa), onde o portal colocava "Remoto"/"Hibrido"/
+        "Presencial" ou a cidade. Devolve "" quando o bloco nao existe."""
         m = re.search(
             r'<h6[^>]*class="[^"]*text-muted text-center pb-2[^"]*"[^>]*>(.*?)</h6>',
             html,
@@ -265,34 +300,50 @@ class RecruteiSource(JobSource):
         )
         if not m:
             return ""
-        return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", m.group(1))).strip()
+        return html_lib.unescape(
+            re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", m.group(1)))
+        ).strip()
 
     @classmethod
-    def _modalidade_do_header(cls, html: str, titulo: str = "", descricao: str = "") -> str:
+    def _modalidade_da_pagina(
+        cls, html: str, titulo: str = "", descricao: str = ""
+    ) -> tuple[str, bool]:
+        modelo = cls._campo_datablock(html, "Modelo")
+        if modelo:
+            alvo = normalize(modelo)
+            if "remot" in alvo or "home office" in alvo:
+                return REMOTO, True
+            if "hibrid" in alvo:
+                return HIBRIDO, True
+            if "presencial" in alvo:
+                return PRESENCIAL, True
+            if "informado" in alvo:
+                return NAO_INFORMADO, False
+
         texto = cls._texto_do_header(html)
         if not texto:
-            return NAO_INFORMADO
+            return NAO_INFORMADO, False
         alvo = normalize(texto)
         if "remot" in alvo or "home office" in alvo:
-            return REMOTO
+            return REMOTO, True
         if "hibrid" in alvo:
-            return HIBRIDO
+            return HIBRIDO, True
         if "presencial" in alvo:
-            return PRESENCIAL
+            return PRESENCIAL, True
         if "informado" in alvo:
-            return NAO_INFORMADO
-        # O header mostra so a cidade; a modalidade (quando nao e presencial)
-        # aparece no titulo ou numa frase explicita da descricao. Mencoes
-        # soltas de "home office"/"remoto" na descricao sao armadilha:
+            return NAO_INFORMADO, False
+        # O header legado mostra so a cidade; a modalidade (quando nao e
+        # presencial) aparece no titulo ou numa frase explicita da descricao.
+        # Mencoes soltas de "home office"/"remoto" na descricao sao armadilha:
         # "Auxilio Home Office" e beneficio e "suporte remoto a clientes"
         # e atividade, nao modalidade de trabalho.
         pistas_titulo = normalize(titulo)
         if "hibrid" in pistas_titulo:
-            return HIBRIDO
+            return HIBRIDO, False
         if "remot" in pistas_titulo or "home office" in pistas_titulo:
-            return REMOTO
+            return REMOTO, False
         if "presencial" in pistas_titulo:
-            return PRESENCIAL
+            return PRESENCIAL, False
         # O JSON-LD costuma colar texto ("JuniorAtuacao Hibrida"): separar
         # maiuscula colada em minuscula antes de casar as palavras-chave.
         alvo_desc = normalize(
@@ -304,16 +355,20 @@ class RecruteiSource(JobSource):
         ):
             trecho = alvo_desc[m.end(): m.end() + 60]
             if "hibrid" in trecho:
-                return HIBRIDO
+                return HIBRIDO, False
             if "remot" in trecho or "home office" in trecho:
-                return REMOTO
+                return REMOTO, False
             if "presencial" in trecho:
-                return PRESENCIAL
-        return PRESENCIAL
+                return PRESENCIAL, False
+        return PRESENCIAL, False
+
+    @classmethod
+    def _modalidade_do_header(cls, html: str, titulo: str = "", descricao: str = "") -> str:
+        return cls._modalidade_da_pagina(html, titulo, descricao)[0]
 
     @classmethod
     def _local_do_header(cls, html: str) -> str:
-        texto = cls._texto_do_header(html)
+        texto = cls._campo_datablock(html, "Local") or cls._texto_do_header(html)
         if not texto:
             return ""
         alvo = normalize(texto)
