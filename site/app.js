@@ -232,12 +232,14 @@ function initKPIs() {
 
 function renderSummaryTables() {
   const summaries = [
-    ["areas", (areasData || []).slice(0, 13), "area", "var(--accent)"],
+    ["areas", (areasData || []).slice(0, 8), "area", "var(--accent)"],
     ["regioes", resumoData?.regioes || [], "regiao", "var(--green)"],
-    ["modalidades", resumoData?.modalidades || [], "modalidade", "var(--amber)"]
+    ["modalidades", resumoData?.modalidades || [], "modalidade", "var(--amber)"],
+    ["senioridades", resumoData?.senioridades || [], "senioridade", "var(--purple)"]
   ];
   summaries.forEach(([name, items, label, color]) => {
     const tbody = document.querySelector(`#table-${name}-summary tbody`);
+    if (!tbody) return;
     tbody.replaceChildren();
     items.forEach(item => {
       const tr = element("tr");
@@ -301,11 +303,30 @@ function selectArea(areaName) {
   initAreaPills();
 }
 
+function safeApiRelativeHref(endpoint) {
+  const value = String(endpoint || "").trim().replace(/^\/+/, "");
+  return /^api\/[a-z0-9/_-]+\.json$/.test(value) ? value : null;
+}
+
 function renderAreaDetail() {
   const areaInfo = resumoData?.skills_by_area?.[currentArea] || { total_vagas: 0, skills: [] };
   document.getElementById("area-detail-title").textContent = currentArea ? `Habilidades mais citadas em ${currentArea}` : "Habilidades por área";
   const baseSkills = areaInfo.skills?.length ? (areaInfo.vagas_com_tech || 0) : 0;
-  document.getElementById("area-detail-subtitle").textContent = `${areaInfo.total_vagas} anúncios na área. Frequência calculada sobre ${baseSkills} com ao menos uma habilidade identificada.`;
+  const subtitle = document.getElementById("area-detail-subtitle");
+  const subtitleNodes = [
+    element("span", `${areaInfo.total_vagas} anúncios na área. Frequência calculada sobre ${baseSkills} com ao menos uma habilidade identificada.`)
+  ];
+  const areaMeta = (areasData || []).find(a => a.area === currentArea);
+  const apiHref = safeApiRelativeHref(areaMeta?.endpoint);
+  if (apiHref) {
+    subtitleNodes.push(element("span", " · "));
+    const jsonLink = element("a", "JSON da área ↗");
+    jsonLink.href = apiHref;
+    jsonLink.target = "_blank";
+    jsonLink.rel = "noopener noreferrer";
+    subtitleNodes.push(jsonLink);
+  }
+  subtitle.replaceChildren(...subtitleNodes);
 
   const tbody = document.querySelector("#table-area-skills tbody");
   tbody.replaceChildren();
@@ -484,7 +505,23 @@ function showJobDetails(vaga, trigger, modal) {
   document.getElementById("job-details-title").textContent = vaga.titulo || "Vaga";
   document.getElementById("job-details-company").textContent = vaga.empresa || "Confidencial";
   const tags = document.getElementById("job-details-tags");
-  tags.replaceChildren(...[vaga.senioridade, vaga.modalidade].filter(Boolean).map(text => element("span", text, "badge")));
+  const tagNodes = [];
+  if (vaga.senioridade) tagNodes.push(element("span", vaga.senioridade, "badge"));
+  if (vaga.modalidade) {
+    const hasOrigin = typeof vaga.modalidade_declarada === "boolean" &&
+      normalizeSearchText(vaga.modalidade) !== "nao informado";
+    const modText = hasOrigin
+      ? `${vaga.modalidade} · ${vaga.modalidade_declarada ? "declarada" : "inferida"}`
+      : vaga.modalidade;
+    const modBadge = element("span", modText, "badge");
+    if (hasOrigin) {
+      modBadge.title = vaga.modalidade_declarada
+        ? "Modalidade informada oficialmente pelo portal."
+        : "Modalidade inferida a partir do texto ou localização do anúncio.";
+    }
+    tagNodes.push(modBadge);
+  }
+  tags.replaceChildren(...tagNodes);
   const fields = document.getElementById("job-details-fields");
   fields.replaceChildren();
   for (const [label, value] of [

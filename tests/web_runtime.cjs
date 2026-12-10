@@ -480,3 +480,32 @@ test("rodape mostra base atualizada em coleta parcial em dia e atrasada quando e
   assert.ok(app.get("footer-freshness").textContent.startsWith("Dados atrasados: "));
   assert.deepEqual(toggled.at(-1), ["footer-stale", true]);
 });
+
+test("visao geral exibe senioridades, area traz link JSON relativo e detalhes diferenciam modalidade declarada", () => {
+  const app = runtime();
+  app.run(`
+    resumoData = {
+      areas: [{ area: "Backend", slug: "backend", vagas: 10, percentual: 50, endpoint: "/api/areas/backend.json" }],
+      regioes: [],
+      modalidades: [],
+      senioridades: [{ senioridade: "Estágio", slug: "estagio", vagas: 6, percentual: 60, endpoint: "/api/senioridades/estagio.json" }],
+      skills_by_area: { Backend: { total_vagas: 10, vagas_com_tech: 8, skills: [] } }
+    };
+    areasData = resumoData.areas;
+    currentArea = "Backend";
+    renderSummaryTables();
+    renderAreaDetail();
+  `);
+
+  assert.ok(app.get("#table-senioridades-summary tbody").textContent.includes("Estágio"));
+  const areaLinks = walk(app.get("area-detail-subtitle")).filter(node => node.tagName === "A");
+  assert.equal(areaLinks.length, 1);
+  assert.equal(areaLinks[0].href, "api/areas/backend.json");
+
+  app.sandbox.vagaOficial = { titulo: "Dev Jr", senioridade: "Júnior", modalidade: "Remoto", modalidade_declarada: true };
+  app.sandbox.vagaInferida = { titulo: "Estágio", senioridade: "Estágio", modalidade: "Presencial", modalidade_declarada: false };
+  app.run("showJobDetails(vagaOficial, document.createElement('button'), true)");
+  assert.ok(app.get("job-details-tags").textContent.includes("Remoto · declarada"));
+  app.run("showJobDetails(vagaInferida, document.createElement('button'), true)");
+  assert.ok(app.get("job-details-tags").textContent.includes("Presencial · inferida"));
+});

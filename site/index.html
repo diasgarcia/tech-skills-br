@@ -65,11 +65,17 @@
     </div>
 
     <div class="summary-grid">
-      <!-- Áreas -->
+      <!-- Áreas e Senioridade -->
       <div class="card">
-        <div class="card-title" style="font-weight: 700;">Distribuição por Área Técnica</div>
+        <div class="card-title" style="font-weight: 700;">Distribuição por Área Técnica (Top 8)</div>
         <table id="table-areas-summary">
           <thead><tr><th>Área</th><th style="text-align: center;">Vagas</th><th style="text-align: right;">%</th><th class="hide-mobile" style="width: 35%;">Distribuição</th></tr></thead>
+          <tbody></tbody>
+        </table>
+
+        <div class="card-title" style="font-weight: 700; margin-top: 16px;">Senioridade</div>
+        <table id="table-senioridades-summary">
+          <thead><tr><th>Senioridade</th><th style="text-align: center;">Vagas</th><th style="text-align: right;">%</th><th class="hide-mobile" style="width: 35%;">Distribuição</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -204,11 +210,31 @@
             <td class="hide-mobile">Anúncios publicados nos últimos 30 dias, no momento da geração</td>
             <td style="text-align: center;"><a href="api/vagas-recentes.json" target="_blank" rel="noopener noreferrer" title="Abrir JSON" style="font-size: 14px; text-decoration: none;">↗</a></td>
           </tr>
+          <tr>
+            <td><code>GET /api/fontes/index.json</code></td>
+            <td class="hide-mobile">Catálogo de portais e acesso por fonte em <code>/api/fontes/{slug}.json</code></td>
+            <td style="text-align: center;"><a href="api/fontes/index.json" target="_blank" rel="noopener noreferrer" title="Abrir JSON" style="font-size: 14px; text-decoration: none;">↗</a></td>
+          </tr>
+          <tr>
+            <td><code>GET /api/areas/index.json</code></td>
+            <td class="hide-mobile">Catálogo de áreas e acesso por área em <code>/api/areas/{slug}.json</code></td>
+            <td style="text-align: center;"><a href="api/areas/index.json" target="_blank" rel="noopener noreferrer" title="Abrir JSON" style="font-size: 14px; text-decoration: none;">↗</a></td>
+          </tr>
+          <tr>
+            <td><code>GET /api/modalidades/index.json</code></td>
+            <td class="hide-mobile">Catálogo de modalidades e acesso por regime em <code>/api/modalidades/{slug}.json</code></td>
+            <td style="text-align: center;"><a href="api/modalidades/index.json" target="_blank" rel="noopener noreferrer" title="Abrir JSON" style="font-size: 14px; text-decoration: none;">↗</a></td>
+          </tr>
+          <tr>
+            <td><code>GET /api/senioridades/index.json</code></td>
+            <td class="hide-mobile">Catálogo de senioridades e acesso por nível em <code>/api/senioridades/{slug}.json</code></td>
+            <td style="text-align: center;"><a href="api/senioridades/index.json" target="_blank" rel="noopener noreferrer" title="Abrir JSON" style="font-size: 14px; text-decoration: none;">↗</a></td>
+          </tr>
         </tbody>
       </table>
 
       <div class="card-title" style="font-weight: 700; margin-top: 16px;">Terminal:</div>
-      <pre><code>curl -s https://diasgarcia.github.io/tech-skills-br/api/tecnologias.json | jq .[0:5]</code></pre>
+      <pre><code>curl -s https://diasgarcia.github.io/tech-skills-br/api/modalidades/remoto.json | jq .[0:5]</code></pre>
     </div>
   </div>
 
