@@ -1,11 +1,15 @@
 """Exporta os dados consolidados do banco SQLite para a pasta `site/api/`.
 
-Gera os endpoints estaticos JSON que alimentam o site e funcionam como uma API publica:
-  - `site/api/resumo.json`      -> Metadados gerais, KPIs e distribuicoes
-  - `site/api/vagas.json`       -> Lista consolidada de todas as vagas
-  - `site/api/vagas-recentes.json` -> Anuncios publicados nos ultimos 30 dias
-  - `site/api/areas.json`       -> Ranking das areas tecnicas
-  - `site/api/tecnologias.json`  -> Ranking de tecnologias citadas nos anuncios
+Gera os endpoints estaticos JSON compactos que alimentam o site e funcionam como API publica:
+  - `site/api/resumo.json`          -> Metadados gerais, KPIs e distribuicoes
+  - `site/api/vagas.json`           -> Lista consolidada de todas as vagas
+  - `site/api/vagas-recentes.json`  -> Anuncios publicados nos ultimos 30 dias
+  - `site/api/areas.json`           -> Ranking das areas tecnicas (com slug e endpoint)
+  - `site/api/tecnologias.json`     -> Ranking de tecnologias citadas nos anuncios
+  - `site/api/fontes/{index,<slug>}.json`       -> Indice e vagas por portal
+  - `site/api/areas/{index,<slug>}.json`        -> Indice e vagas por area tecnica
+  - `site/api/modalidades/{index,<slug>}.json`  -> Indice e vagas por modalidade
+  - `site/api/senioridades/{index,<slug>}.json` -> Indice e vagas por senioridade
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from datetime import UTC, date, datetime, timedelta, timezone
 import json
 import logging
 from pathlib import Path
+import re
 import sys
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -24,10 +29,44 @@ if str(ROOT_DIR) not in sys.path:
 
 from storage.database import read_connection
 from scraper.models import normalize_location
+from scraper.text import normalize
 
 PAGES_API_DIR = ROOT_DIR / "site" / "api"
+API_SUBDIRS = ("fontes", "areas", "modalidades", "senioridades")
+_SLUG_SEP_RE = re.compile(r"[^a-z0-9]+")
 
 logger = logging.getLogger(__name__)
+
+
+def slugify(value: str | None) -> str:
+    """Converte um rotulo para slug ASCII estavel (sem acentos nem espacos)."""
+    slug = _SLUG_SEP_RE.sub("-", normalize(value or "")).strip("-")
+    return slug or "nao-informado"
+
+
+def _write_json(path: Path, payload: object) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(payload, fh, ensure_ascii=False, separators=(",", ":"))
+
+
+def _write_grouped_endpoints(
+    out_dir: Path,
+    folder: str,
+    index_items: list[dict],
+    jobs_by_slug: dict[str, list[dict]],
+) -> Path:
+    sub_dir = out_dir / folder
+    sub_dir.mkdir(parents=True, exist_ok=True)
+    for stale in sub_dir.glob("*.json"):
+        stale.unlink()
+
+    index_path = sub_dir / "index.json"
+    _write_json(index_path, index_items)
+    for item in index_items:
+        slug = item["slug"]
+        _write_json(sub_dir / f"{slug}.json", jobs_by_slug.get(slug, []))
+    return index_path
 
 
 def percentual(quantidade: int, base: int) -> float:
@@ -170,8 +209,10 @@ def export_all_pages_data(
         areas_payload = [
             {
                 "area": a,
+                "slug": slugify(a),
                 "vagas": c,
                 "percentual": percentual(c, total_vagas),
+                "endpoint": f"/api/areas/{slugify(a)}.json",
             }
             for a, c in area_rows
         ]
@@ -204,12 +245,48 @@ def export_all_pages_data(
         ]
 
         workplace_rows = conn.execute(
-            "SELECT workplace_type, COUNT(id) AS total FROM vagas "
-            "GROUP BY workplace_type ORDER BY total DESC"
+            "SELECT COALESCE(NULLIF(TRIM(workplace_type), ''), 'Não informado') AS modalidade, "
+            "COUNT(id) AS total FROM vagas GROUP BY modalidade ORDER BY total DESC, modalidade ASC"
         ).fetchall()
         modalidades = [
-            {"modalidade": m or "Não informado", "vagas": c, "percentual": percentual(c, total_vagas)}
+            {
+                "modalidade": m,
+                "slug": slugify(m),
+                "vagas": c,
+                "percentual": percentual(c, total_vagas),
+                "endpoint": f"/api/modalidades/{slugify(m)}.json",
+            }
             for m, c in workplace_rows
+        ]
+
+        source_rows = conn.execute(
+            "SELECT COALESCE(NULLIF(TRIM(source), ''), 'Não informado') AS fonte, "
+            "COUNT(id) AS total FROM vagas GROUP BY fonte ORDER BY total DESC, fonte ASC"
+        ).fetchall()
+        fontes = [
+            {
+                "fonte": f,
+                "slug": slugify(f),
+                "vagas": c,
+                "percentual": percentual(c, total_vagas),
+                "endpoint": f"/api/fontes/{slugify(f)}.json",
+            }
+            for f, c in source_rows
+        ]
+
+        seniority_rows = conn.execute(
+            "SELECT COALESCE(NULLIF(TRIM(seniority), ''), 'Não informado') AS senioridade, "
+            "COUNT(id) AS total FROM vagas GROUP BY senioridade ORDER BY total DESC, senioridade ASC"
+        ).fetchall()
+        senioridades = [
+            {
+                "senioridade": s,
+                "slug": slugify(s),
+                "vagas": c,
+                "percentual": percentual(c, total_vagas),
+                "endpoint": f"/api/senioridades/{slugify(s)}.json",
+            }
+            for s, c in seniority_rows
         ]
 
         regiao_rows = conn.execute(
@@ -312,10 +389,16 @@ def export_all_pages_data(
                     "/api/vagas-recentes.json",
                     "/api/areas.json",
                     "/api/tecnologias.json",
+                    "/api/fontes/index.json",
+                    "/api/areas/index.json",
+                    "/api/modalidades/index.json",
+                    "/api/senioridades/index.json",
                 ],
             },
             "areas": areas_payload,
+            "fontes": fontes,
             "modalidades": modalidades,
+            "senioridades": senioridades,
             "regioes": regioes,
             "polos": polos,
             "skills_by_area": skills_by_area,
@@ -325,7 +408,7 @@ def export_all_pages_data(
         vagas_db = conn.execute(
             """
             SELECT id, title, company, area, seniority, location, polo, regiao,
-                   workplace_type, published_date, source, url
+                   workplace_type, workplace_declared, published_date, source, url
             FROM vagas
             ORDER BY published_date IS NULL, published_date DESC, id DESC
             """
@@ -343,24 +426,38 @@ def export_all_pages_data(
 
     vagas_payload = []
     vagas_recentes_payload = []
+    vagas_por_fonte: dict[str, list[dict]] = defaultdict(list)
+    vagas_por_area: dict[str, list[dict]] = defaultdict(list)
+    vagas_por_modalidade: dict[str, list[dict]] = defaultdict(list)
+    vagas_por_senioridade: dict[str, list[dict]] = defaultdict(list)
+
     for v in vagas_db:
         pub_date = _parse_iso_date(v["published_date"])
+        senioridade = (v["seniority"] or "").strip() or "Não informado"
+        modalidade = (v["workplace_type"] or "").strip() or "Não informado"
+        fonte = (v["source"] or "").strip() or "Não informado"
+        area = (v["area"] or "").strip() or "Não informado"
         vaga = {
             "id": v["id"],
             "titulo": v["title"],
             "empresa": v["company"] or "Confidencial",
             "area": v["area"],
-            "senioridade": v["seniority"] or "Não informado",
+            "senioridade": senioridade,
             "localidade": normalize_location(v["location"]) or "Não informado",
             "polo": v["polo"],
             "regiao": v["regiao"],
-            "modalidade": v["workplace_type"] or "Não informado",
+            "modalidade": modalidade,
+            "modalidade_declarada": bool(v["workplace_declared"]),
             "data_publicacao": pub_date.strftime("%d/%m/%Y") if pub_date else None,
             "fonte": v["source"],
             "url": v["url"],
             "tecnologias": sorted(skills_por_vaga.get(v["id"], ())),
         }
         vagas_payload.append(vaga)
+        vagas_por_fonte[slugify(fonte)].append(vaga)
+        vagas_por_area[slugify(area)].append(vaga)
+        vagas_por_modalidade[slugify(modalidade)].append(vaga)
+        vagas_por_senioridade[slugify(senioridade)].append(vaga)
         if pub_date and inicio_recentes <= pub_date <= hoje:
             vagas_recentes_payload.append(vaga)
 
@@ -372,20 +469,72 @@ def export_all_pages_data(
         "vagas_recentes": out_dir / "vagas-recentes.json",
     }
 
-    with open(files["resumo"], "w", encoding="utf-8") as f:
-        json.dump(resumo_payload, f, ensure_ascii=False, indent=2)
+    _write_json(files["resumo"], resumo_payload)
+    _write_json(files["areas"], areas_payload)
+    _write_json(files["tecnologias"], tecnologias_payload)
+    _write_json(files["vagas"], vagas_payload)
+    _write_json(files["vagas_recentes"], vagas_recentes_payload)
 
-    with open(files["areas"], "w", encoding="utf-8") as f:
-        json.dump(areas_payload, f, ensure_ascii=False, indent=2)
-
-    with open(files["tecnologias"], "w", encoding="utf-8") as f:
-        json.dump(tecnologias_payload, f, ensure_ascii=False, indent=2)
-
-    with open(files["vagas"], "w", encoding="utf-8") as f:
-        json.dump(vagas_payload, f, ensure_ascii=False, indent=2)
-
-    with open(files["vagas_recentes"], "w", encoding="utf-8") as f:
-        json.dump(vagas_recentes_payload, f, ensure_ascii=False, separators=(",", ":"))
+    files["fontes_index"] = _write_grouped_endpoints(
+        out_dir,
+        "fontes",
+        [
+            {
+                "slug": item["slug"],
+                "nome": item["fonte"],
+                "vagas": item["vagas"],
+                "percentual": item["percentual"],
+                "endpoint": item["endpoint"],
+            }
+            for item in fontes
+        ],
+        vagas_por_fonte,
+    )
+    files["areas_index"] = _write_grouped_endpoints(
+        out_dir,
+        "areas",
+        [
+            {
+                "slug": item["slug"],
+                "nome": item["area"],
+                "vagas": item["vagas"],
+                "percentual": item["percentual"],
+                "endpoint": item["endpoint"],
+            }
+            for item in areas_payload
+        ],
+        vagas_por_area,
+    )
+    files["modalidades_index"] = _write_grouped_endpoints(
+        out_dir,
+        "modalidades",
+        [
+            {
+                "slug": item["slug"],
+                "nome": item["modalidade"],
+                "vagas": item["vagas"],
+                "percentual": item["percentual"],
+                "endpoint": item["endpoint"],
+            }
+            for item in modalidades
+        ],
+        vagas_por_modalidade,
+    )
+    files["senioridades_index"] = _write_grouped_endpoints(
+        out_dir,
+        "senioridades",
+        [
+            {
+                "slug": item["slug"],
+                "nome": item["senioridade"],
+                "vagas": item["vagas"],
+                "percentual": item["percentual"],
+                "endpoint": item["endpoint"],
+            }
+            for item in senioridades
+        ],
+        vagas_por_senioridade,
+    )
 
     logger.info("Endpoints da API estática exportados em: %s", out_dir)
     return files

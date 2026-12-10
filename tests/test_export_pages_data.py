@@ -65,7 +65,17 @@ def test_export_all_pages_data_cria_endpoints_validos(tmp_path: Path, csv_vagas_
     resumo = conteudos["resumo"]
     vagas = conteudos["vagas"]
 
-    assert {"resumo", "areas", "tecnologias", "vagas", "vagas_recentes"} == set(arquivos)
+    assert {
+        "resumo",
+        "areas",
+        "tecnologias",
+        "vagas",
+        "vagas_recentes",
+        "fontes_index",
+        "areas_index",
+        "modalidades_index",
+        "senioridades_index",
+    } == set(arquivos)
     assert all(path.is_file() for path in arquivos.values())
     assert all(dados is not None for dados in conteudos.values())
     assert resumo["metadados"]["total_vagas"] > 0
@@ -171,13 +181,17 @@ def test_exportacao_vazia_substitui_arquivos_sem_dados_obsoletos(tmp_path):
     resumo = json.loads(files["resumo"].read_text(encoding="utf-8"))
     tech = json.loads(files["tecnologias"].read_text(encoding="utf-8"))[0]
 
-    assert len(files) == 5
+    assert len(files) == 9
     assert resumo["metadados"]["total_vagas"] == 0
     assert resumo["skills_by_area"] == {}
     assert resumo["habilidade_entre_areas"] is None
     assert json.loads(files["vagas"].read_text(encoding="utf-8")) == []
     assert json.loads(files["vagas_recentes"].read_text(encoding="utf-8")) == []
     assert json.loads(files["areas"].read_text(encoding="utf-8")) == []
+    assert json.loads(files["fontes_index"].read_text(encoding="utf-8")) == []
+    assert json.loads(files["areas_index"].read_text(encoding="utf-8")) == []
+    assert json.loads(files["modalidades_index"].read_text(encoding="utf-8")) == []
+    assert json.loads(files["senioridades_index"].read_text(encoding="utf-8")) == []
     assert tech["percentual_total"] == 0
     assert tech["percentual_base_tech"] == 0
 
@@ -343,3 +357,60 @@ def test_frescor_do_site_acompanha_coleta_parcial_com_outras_fontes_saudaveis(tm
     assert meta["ultima_coleta_completa"] == "2026-12-03T17:16:00+00:00"
     assert meta["coleta_parcial"] is True
     assert meta["estado_frescor"] == "em_dia"
+
+
+def test_exportacao_gera_pastas_compactas_indices_e_modalidade_declarada(tmp_path):
+    db_path = tmp_path / "recortes.db"
+    init_db(db_path)
+    with closing(connect_sqlite(db_path)) as conn, conn:
+        conn.execute(
+            """
+            INSERT INTO vagas (
+                source, external_id, title, area, seniority,
+                workplace_type, workplace_declared, published_date
+            ) VALUES
+                ('linkedin', '1', 'Dev Backend Jr', 'Backend', 'Júnior', 'Remoto', 1, '2026-12-08'),
+                ('jobbol', '2', 'Estágio Suporte', 'Suporte Técnico', 'Estágio', 'Presencial', 0, '2026-12-08')
+            """
+        )
+
+    out_dir = tmp_path / "api"
+    (out_dir / "fontes").mkdir(parents=True)
+    stale_file = out_dir / "fontes" / "obsoleto.json"
+    stale_file.write_text("[]", encoding="utf-8")
+
+    files = export_all_pages_data(out_dir, db_path)
+
+    # Todos os JSONs sao compactos (sem quebras de linha) e sem arquivos obsoletos.
+    assert not stale_file.exists()
+    for path in files.values():
+        assert "\n" not in path.read_text(encoding="utf-8")
+
+    resumo = json.loads(files["resumo"].read_text(encoding="utf-8"))
+    areas = json.loads(files["areas"].read_text(encoding="utf-8"))
+    vagas = json.loads(files["vagas"].read_text(encoding="utf-8"))
+
+    assert {v["fonte"]: v["modalidade_declarada"] for v in vagas} == {
+        "linkedin": True,
+        "jobbol": False,
+    }
+    assert {a["slug"]: a["endpoint"] for a in areas} == {
+        "backend": "/api/areas/backend.json",
+        "suporte-tecnico": "/api/areas/suporte-tecnico.json",
+    }
+    assert {f["slug"] for f in resumo["fontes"]} == {"linkedin", "jobbol"}
+    assert {s["slug"] for s in resumo["senioridades"]} == {"junior", "estagio"}
+
+    fontes_idx = json.loads((out_dir / "fontes" / "index.json").read_text(encoding="utf-8"))
+    assert {item["slug"] for item in fontes_idx} == {"linkedin", "jobbol"}
+    jobbol_vagas = json.loads((out_dir / "fontes" / "jobbol.json").read_text(encoding="utf-8"))
+    assert [v["titulo"] for v in jobbol_vagas] == ["Estágio Suporte"]
+
+    remoto_vagas = json.loads((out_dir / "modalidades" / "remoto.json").read_text(encoding="utf-8"))
+    assert [v["titulo"] for v in remoto_vagas] == ["Dev Backend Jr"]
+
+    estagio_vagas = json.loads((out_dir / "senioridades" / "estagio.json").read_text(encoding="utf-8"))
+    assert [v["titulo"] for v in estagio_vagas] == ["Estágio Suporte"]
+
+    suporte_vagas = json.loads((out_dir / "areas" / "suporte-tecnico.json").read_text(encoding="utf-8"))
+    assert [v["titulo"] for v in suporte_vagas] == ["Estágio Suporte"]
