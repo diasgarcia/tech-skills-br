@@ -64,6 +64,17 @@ def reextract_all_skills(
             conn.executemany(
                 "INSERT INTO vaga_tecnologia (vaga_id, tecnologia_id) VALUES (?, ?)", sorted(added),
             )
+            active_names = {name.casefold() for name in vocabulary}
+            obsolete_ids = [
+                tid for name_cf, tid in known.items()
+                if name_cf not in active_names
+            ]
+            if obsolete_ids:
+                conn.executemany(
+                    "DELETE FROM tecnologias WHERE id = ? "
+                    "AND NOT EXISTS (SELECT 1 FROM vaga_tecnologia WHERE tecnologia_id = ?)",
+                    [(tid, tid) for tid in sorted(obsolete_ids)],
+                )
             conn.executemany(
                 "UPDATE vagas SET updated_at = CURRENT_TIMESTAMP WHERE id = ?",
                 [(vid,) for vid in sorted(changed)],

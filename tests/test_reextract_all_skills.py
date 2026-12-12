@@ -77,3 +77,16 @@ def test_falha_de_gravacao_desfaz_remocao_dos_links(db):
         module.reextract_all_skills(db)
 
     assert snapshot(db) == before
+
+
+def test_reextracao_remove_tecnologias_obsoletas_fora_do_vocabulario(db):
+    with closing(connect_sqlite(db)) as conn, conn:
+        conn.execute("INSERT INTO tecnologias(id, nome, grupo) VALUES (99, 'OAuth/JWT', 'seguranca')")
+        conn.execute("INSERT INTO vaga_tecnologia VALUES (1, 99)")
+
+    module.reextract_all_skills(db)
+
+    with closing(connect_sqlite(db, read_only=True)) as conn:
+        nomes = {row[0] for row in conn.execute("SELECT nome FROM tecnologias")}
+    assert "OAuth/JWT" not in nomes
+    assert "Python" in nomes

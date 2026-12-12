@@ -131,7 +131,7 @@ def test_alias_de_caixa_mista_casa_em_qualquer_caixa(ext):
 
     resultados = [ext.extract("Dev", texto) for texto in textos]
 
-    assert all("Firewall" in resultado for resultado in resultados)
+    assert all("pfSense" in resultado for resultado in resultados)
 
 
 def test_secao_de_beneficios_nao_conta_como_requisito(ext):
@@ -214,7 +214,7 @@ def test_requisitos_com_alias_de_caixa_exata_permanecem(ext):
 
     found = ext.extract("Desenvolvedor Node-RED e n8n", text)
 
-    assert {"Go", "Firewall", "Node-RED", "n8n"} <= set(found)
+    assert {"Go", "pfSense", "Node-RED", "n8n"} <= set(found)
     assert "Node.js" not in found
     assert "Python" not in found
 
@@ -398,7 +398,7 @@ def test_formacao_de_modelos_nao_e_formacao_academica(ext):
         ("Acompanhar solicitações via sistema de tickets.", {"Gestão de Chamados"}),
         ("Atendimento de 1º e 2º nível.", {"Suporte N1/N2"}),
         ("Realizar manutenção de notebooks.", {"Montagem e Manutenção de PCs"}),
-        ("Prestar suporte presencial e remoto via Remote Desktop.", {"Suporte Remoto"}),
+        ("Prestar suporte presencial e remoto via Remote Desktop.", {"Suporte Remoto", "Remote Desktop (RDP)"}),
     ],
 )
 def test_distingue_ferramentas_e_atividades_de_suporte(ext, texto, esperadas):
@@ -847,3 +847,59 @@ def test_extrai_design_pattern_sem_contar_parceria_comercial_ou_confundir_azure_
 
     assert {"Design Patterns", "Azure DevOps"} <= set(found)
     assert {"Salesforce", "Azure"}.isdisjoint(found)
+
+
+def test_separa_protocolos_ferramentas_e_tecnologias_distintas(ext):
+    texto = (
+        "Noções de redes, TCP/IP, DNS, DHCP, VLAN e MikroTik. "
+        "Conhecimento em Active Directory, LDAP, GPO, pfSense e FortiGate. "
+        "Scripts em PowerShell e Bash, Sass, Kanban, OAuth, JWT, SSL/TLS, "
+        "SIEM, SOC, Splunk, RAG, LangChain, Protheus, HubSpot, "
+        "Arduino, CLP e SCADA."
+    )
+
+    found = set(ext.extract("Analista de TI Júnior", texto))
+
+    esperadas = {
+        "Redes de Computadores",
+        "TCP/IP",
+        "DNS",
+        "DHCP",
+        "VLAN",
+        "MikroTik",
+        "Active Directory",
+        "LDAP",
+        "GPO",
+        "pfSense",
+        "Fortinet/FortiGate",
+        "PowerShell",
+        "Shell/Bash",
+        "Sass/SCSS",
+        "Kanban",
+        "OAuth",
+        "JWT",
+        "SSL/TLS",
+        "SIEM",
+        "SOC",
+        "Splunk",
+        "RAG",
+        "LangChain",
+        "Protheus",
+        "HubSpot",
+        "Arduino",
+        "CLP/PLC",
+        "SCADA",
+    }
+    assert esperadas <= found
+
+
+def test_regras_contextuais_permanecem_apos_separacao(ext):
+    texto = (
+        "Divisão de TLS da empresa com certificação SOC 2. "
+        "Conhecimento em RM TOTVS e Visual Basic for Applications."
+    )
+
+    found = set(ext.extract("Analista Jr", texto))
+
+    assert {"TOTVS RM", "VBA"} <= found
+    assert {"SSL/TLS", "SOC", "TOTVS", "Visual Basic"}.isdisjoint(found)

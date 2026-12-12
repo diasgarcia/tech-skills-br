@@ -30,16 +30,17 @@ linguagens:
   C: [linguagem c, c ansi, c c++, c e c++, c ou c++]
   PHP: [php, php7, php8]
   Go: [golang, go lang, linguagem go, ~Go]
-  Ruby: [ruby, ruby on rails]
+  Ruby: [ruby]
   Rust: [rust, linguagem rust]
   Kotlin: [kotlin]
-  Swift: [swift, swiftui]
+  Swift: [swift]
   Scala: [scala]
   Dart: [dart, linguagem dart]
   Elixir: [elixir]
   COBOL: [cobol, cobol ansi, mainframe cobol]
   Delphi: [delphi, object pascal, lazarus]
-  "Visual Basic/VBA": [vba, visual basic, vb net, vb6, visual basic for applications, solucoes em vb, programacao em vb]
+  Visual Basic: [visual basic, vb net, vb6, solucoes em vb, programacao em vb]
+  VBA: [vba, visual basic for applications]
   Assembly: [assembly, assembler, asm, assembly x86, assembly arm]
   Apex: [apex, salesforce apex]
   SOQL: [soql, salesforce object query language]
@@ -67,9 +68,12 @@ linguagens:
   PL/SQL: [pl sql, plsql]
   T-SQL: [t sql, tsql, transact sql]
   ABAP: [abap]
-  Shell/Bash: [shell script, bash, shell, powershell, sh]
+  Shell/Bash: [shell script, bash, shell, sh]
+  PowerShell: [powershell]
   HTML: [html, html5, hmtl]
-  CSS: [css, css3, sass, scss, less css]
+  CSS: [css, css3]
+  Sass/SCSS: [sass, scss]
+  Less: [less css]
 
 
 
@@ -95,7 +99,8 @@ frameworks:
   Laravel: [laravel]
   CodeIgniter: [codeigniter, code igniter]
   Ruby on Rails: [rails, ruby on rails]
-  Hibernate: [hibernate, jpa]
+  Hibernate: [hibernate]
+  JPA: [jpa]
   Entity Framework: [entity framework, ef core]
   Prisma: [prisma, prisma orm]
   TypeORM: [typeorm, type orm]
@@ -106,8 +111,11 @@ frameworks:
   Tailwind: [tailwind, tailwindcss, tailwind css]
 
 mobile:
-  Android: [android, android sdk, android nativo, jetpack compose]
-  iOS: [ios, ios sdk, ios nativo, swiftui, uikit]
+  Android: [android, android sdk, android nativo]
+  Jetpack Compose: [jetpack compose]
+  iOS: [ios, ios sdk, ios nativo]
+  SwiftUI: [swiftui]
+  UIKit: [uikit]
   Storyboard: [storyboard, storyboards]
   Alamofire: [alamofire]
   ReactiveSwift: [reactiveswift, reactive swift]
@@ -143,7 +151,9 @@ dados:
   Kafka: [kafka, apache kafka]
   Hadoop: [hadoop]
   BI: [business intelligence, ferramentas de bi, analista de bi, sistemas de bi, projetos de bi, nocoes de bi, serve bi]
-  RPA: [rpa, rpas, robotic process automation, uipath, automation anywhere]
+  RPA: [rpa, rpas, robotic process automation]
+  UiPath: [uipath]
+  Automation Anywhere: [automation anywhere]
   Automação:
     aliases: [
       automacao de processos, automacoes de processos, automatizacao de processos,
@@ -170,11 +180,27 @@ dados:
 
 inteligencia_artificial:
   Inteligência Artificial: [inteligencia artificial, ia, artificial intelligence]
-  Copilots & Assistentes de IA: [copilot, github copilot, cursor, claude code, codex, tabnine, chatgpt, assistentes de ia, assistente de ia]
+  Assistentes de IA: [assistentes de ia, assistente de ia]
+  GitHub Copilot: [github copilot, copilot]
+  Cursor: [cursor]
+  Claude Code: [claude code]
+  Codex: [codex]
+  Tabnine: [tabnine]
+  ChatGPT: [chatgpt]
   LLMs & IA Generativa: [llm, llms, large language model, large language models, genai, ia generativa, generative ai]
-  Agentes de IA & RAG: [agentes de ia, ai agents, agentes autonomos, ia agentica, rag, retrieval augmented generation, langchain, lang chain, llamaindex, crewai, autogen]
+  Agentes de IA: [agentes de ia, ai agents, agentes autonomos, ia agentica]
+  RAG: [rag, retrieval augmented generation]
+  LangChain: [langchain, lang chain]
+  LlamaIndex: [llamaindex]
+  CrewAI: [crewai]
+  AutoGen: [autogen]
   Machine Learning: [machine learning, aprendizado de maquina, ml]
-  Bancos Vetoriais: [pinecone, chromadb, chroma db, milvus, qdrant, vector database, embeddings]
+  Bancos Vetoriais: [vector database, banco vetorial, bancos vetoriais]
+  Embeddings: [embeddings]
+  Pinecone: [pinecone]
+  ChromaDB: [chromadb, chroma db]
+  Milvus: [milvus]
+  Qdrant: [qdrant]
   PyTorch: [pytorch]
   TensorFlow: [tensorflow]
   Scikit-Learn: [scikit learn, sklearn]
@@ -190,10 +216,12 @@ bancos:
   Oracle: [oracle, oracle db, oracle database]
   MongoDB: [mongodb, mongo]
   Redis: [redis]
-  Firebase: [firebase, firestore]
+  Firebase: [firebase]
+  Firestore: [firestore]
   DynamoDB: [dynamodb, dynamo db]
   Cassandra: [cassandra, apache cassandra]
-  Elasticsearch: [elasticsearch, elastic search, opensearch]
+  Elasticsearch: [elasticsearch, elastic search]
+  OpenSearch: [opensearch]
   SQLite: [sqlite]
   Supabase: [supabase]
   MariaDB: [mariadb, maria db]
@@ -216,7 +244,8 @@ cloud_devops:
   Linux: [linux, ubuntu, centos, debian, redhat, rhel]
   Nginx: [nginx]
   RabbitMQ: [rabbitmq, rabbit mq]
-  AWS SQS: [sqs, aws sqs, sns]
+  AWS SQS: [sqs, aws sqs]
+  AWS SNS: [sns, aws sns]
   Serverless: [serverless, computacao sem servidor]
   Helm: [helm]
   ArgoCD: [argocd, argo cd]
@@ -257,7 +286,8 @@ qa_testes:
     padroes:
       - 'testes (?:como )?(?:funcionais|exploratorios|de integracao|de usabilidade|de aceitacao)(?: (?:e )?(?:funcionais|exploratorios|de integracao|de usabilidade|de aceitacao)){0,4} (?:e )?de regressao'
   TDD: [tdd, test driven development, desenvolvimento orientado a testes]
-  BDD: [bdd, behavior driven development, cucumber]
+  BDD: [bdd, behavior driven development]
+  Cucumber: [cucumber]
   Gherkin: [gherkin]
   CTFL (ISTQB Foundation Level): [ctfl, istqb foundation level, istqb foundation, certificacao ctfl]
   ALM/Octane: [alm octane, micro focus alm, opentext alm]
@@ -265,17 +295,29 @@ qa_testes:
 
 suporte_infra:
   Windows Server: [windows server, servidores windows, windows usuario e servidor]
-  Active Directory: [active directory, ad, ldap, gpo]
+  Active Directory: [active directory, ad]
+  LDAP: [ldap]
+  GPO: [gpo]
   Windows: [windows, windows 10, windows 11]
+  TCP/IP: [tcp ip, tcp udp]
+  DNS: [dns]
+  DHCP: [dhcp]
+  VLAN: [vlan]
+  LAN/WAN: [lan, wan]
+  Switches: [switches, switching]
+  Roteadores: [roteadores, routing]
+  Cabeamento Estruturado: [cabeamento estruturado, cabos de rede, montagem de racks]
+  Fibra Óptica: [fibra optica]
+  FTTH: [ftth]
+  GPON: [gpon]
+  MikroTik: [mikrotik]
   Redes de Computadores: [
-    tcp ip, tcp udp, redes de computadores, rede de computadores, redes de dados, redes corporativas,
+    redes de computadores, rede de computadores, redes de dados, redes corporativas,
     rede corporativa, redes locais, redes estruturadas, dispositivos de rede, equipamentos de rede,
     monitoramento de redes, infraestrutura e redes, infraestrutura de rede, infraestrutura de redes,
     conhecimento basico de redes, conhecimentos basicos de redes, problemas de rede e conectividade,
     suporte em redes de internet, troubleshooting de redes, manutencao de equipamentos e redes,
-    analise de alarmes de redes, diagnostico de redes, cabos de rede, montagem de racks, switches,
-    roteadores, routing, switching, dhcp, dns, lan, wan, vlan, cabeamento estruturado, fibra optica,
-    ftth, gpon, mikrotik,
+    analise de alarmes de redes, diagnostico de redes,
     rede local, configuracao de rede, configuracoes de rede, configuracao basica de redes,
     administracao de redes, fundamentos de redes, pontos de rede, segmentacao de rede,
     redes basicas, nocoes de redes, nocoes basicas de rede, conhecimento em redes,
@@ -323,7 +365,9 @@ suporte_infra:
   HubSoft: [hubsoft]
 
   VPN: [vpn, vpns]
-  Firewall: [firewall, firewalls, pfSense, fortinet, fortigate]
+  Firewall: [firewall, firewalls]
+  pfSense: [pfSense]
+  Fortinet/FortiGate: [fortinet, fortigate]
   Antivírus: [antivirus, antivirus corporativo]
   Bitdefender: [bitdefender]
   Ubiquiti: [ubiquiti, unifi]
@@ -375,7 +419,7 @@ suporte_infra:
       suporte remoto, suporte presencial e remoto, suporte presencial remoto,
       suporte tecnico remoto, suporte tecnico remotamente, atendimento remoto e presencial,
       atendimento presencial e remoto, atendimento telefonico remoto, remote support,
-      teamviewer, anydesk, vnc, acesso remoto, acessos remotos, logmein, remote desktop,
+      acesso remoto, acessos remotos,
       intervencao remota em estacao de trabalho,
       suporte tecnico presencial remoto, atendimentos tecnicos remotos,
       suporte remoto e in loco,
@@ -383,6 +427,11 @@ suporte_infra:
     padroes:
       - '(?:suporte|atendimento)(?: tecnico)?(?: inicial)?(?: (?:aos?|a) (?:usuarios(?: finais)?|clientes|colaboradores))?(?: de forma)? (?:presencial(?: (?:in loco|field))? (?:e|ou) remot[oa]|remot[oa](?:mente)?|presencialmente(?: por telefone)? (?:e ou|e|ou) remotamente)'
       - 'suporte(?: tecnico)? nivel [12](?: e nivel [12])? remot[oa]'
+  TeamViewer: [teamviewer]
+  AnyDesk: [anydesk]
+  VNC: [vnc]
+  LogMeIn: [logmein]
+  Remote Desktop (RDP): [remote desktop]
   Clonezilla: [clonezilla, clonagem de sistemas operacionais]
   VirtualBox: [virtualbox, virtual box, xp mode, virtual pc]
   SharePoint: [sharepoint]
@@ -434,16 +483,22 @@ suporte_infra:
 
 seguranca:
   Segurança da Informação: [seguranca da informacao, seguranca de informacao, seguranca das informacoes]
-  Cibersegurança: [cybersecurity, cyber security, ciberseguranca, seguranca cibernetica, blue team, red team, appsec, secops]
+  Cibersegurança: [cybersecurity, cyber security, ciberseguranca, seguranca cibernetica]
+  AppSec: [appsec]
+  SecOps: [secops]
+  Blue Team / Red Team: [blue team, red team]
   Governança e Riscos (GRC): [grc, tprm, governanca de seguranca, controles de seguranca, auditoria de ti, gestao de riscos]
   OWASP: [owasp, owasp top 10]
-  Criptografia: [criptografia, ssl, tls]
+  Criptografia: [criptografia]
+  SSL/TLS: [ssl, tls]
   Certificados Digitais: [certificado digital, certificados digitais, certificado a1, certificado a3]
   LGPD: [lgpd, lei geral de protecao de dados]
   ISO 27001: [iso 27001, iso27001]
-  Pentest: [pentest, penetration test, penetration tester, penetration testing, teste de invasao, testes de invasao, testes de penetracao, burpsuite]
+  Pentest: [pentest, penetration test, penetration tester, penetration testing, teste de invasao, testes de invasao, testes de penetracao]
+  Burp Suite: [burpsuite]
   Gestão de Vulnerabilidades: [gestao de vulnerabilidades, analise de vulnerabilidades, gerenciamento de vulnerabilidades, identificar e corrigir vulnerabilidades, gestao de patches vulnerabilidades]
-  OAuth/JWT: [oauth, oauth2, jwt, json web token]
+  OAuth: [oauth, oauth2]
+  JWT: [jwt, json web token]
   IAM:
     aliases: [
       iam, identity and access management, gestao de acesso, gestao de acessos, gestao de identidades,
@@ -462,7 +517,10 @@ seguranca:
     ]
     padroes:
       - '(?:criar|configurar|administrar|gerenciar|criacao de) (?:contas de )?usuari[oa]s?'
-  SIEM/SOC: [siem, soc, splunk, elastic security]
+  SIEM: [siem]
+  SOC: [soc]
+  Splunk: [splunk]
+  Elastic Security: [elastic security]
 
 
 engenharia_praticas:
@@ -472,14 +530,16 @@ engenharia_praticas:
   WebSockets: [websockets, websocket]
   OpenAPI/Swagger: [swagger, openapi]
   Scrum: [scrum, scrun]
-  Metodologias Ágeis: [metodologias ageis, metodologia agil, agile methodology, agile methodologies, agile development, kanban, metodos ageis, cerimonias ageis, times ageis, ambientes ageis, ambiente agil, desenvolvimento agil, metodologia de projetos ageis]
+  Kanban: [kanban]
+  Metodologias Ágeis: [metodologias ageis, metodologia agil, agile methodology, agile methodologies, agile development, metodos ageis, cerimonias ageis, times ageis, ambientes ageis, ambiente agil, desenvolvimento agil, metodologia de projetos ageis]
   Certificações Ágeis: [csm, psm, certified scrum master, professional scrum master, certificacoes ageis]
   Businessmap/Kanbanize: [businessmap, business map, kanbanize]
   Microserviços: [microservicos, microsservicos, micro services, microservices]
   POO: [poo, orientacao a objetos, programacao orientada a objetos, oop, object oriented programming, object oriented, desenvolvimento orientado a objetos, software orientado a objetos, sistemas orientados a objetos]
   SOLID: [solid, principios solid]
   Clean Code: [clean code, codigo limpo]
-  Clean Architecture: [clean architecture, arquitetura limpa, arquitetura hexagonal]
+  Clean Architecture: [clean architecture, arquitetura limpa]
+  Arquitetura Hexagonal: [arquitetura hexagonal]
   Design Patterns: [design pattern, design patterns, padrao de projeto, padroes de projeto, padroes de software]
   MVVM: [mvvm, model view viewmodel]
   DDD: [ddd, domain driven design]
@@ -522,8 +582,12 @@ engenharia_praticas:
   Qcertifica: [qcertifica]
   ERP: [erp, erps, sistemas erp, sistemas de gestao empresarial, sistema integrado de gestao empresarial]
   SAP: [sap, sap s4hana, sap ecc]
-  TOTVS: [totvs, protheus, rm totvs, fluig]
-  CRM: [crm, crms, hubspot]
+  TOTVS: [totvs]
+  Protheus: [protheus]
+  TOTVS RM: [rm totvs]
+  Fluig: [fluig]
+  CRM: [crm, crms]
+  HubSpot: [hubspot]
 
   Salesforce: [salesforce]
   Jira: [jira]
@@ -533,11 +597,22 @@ hardware_eletronica:
 
   Firmware: [firmware, firmwares, desenvolvimento de firmware]
   Sistemas Embarcados: [sistemas embarcados, sistema embarcado, software embarcado, embarcados, embedded systems, embedded c]
-  Microcontroladores: [microcontroladores, microcontrolador, stm32, pic, avr, arm cortex, esp32, esp8266, arduino, raspberry pi]
+  Microcontroladores: [microcontroladores, microcontrolador]
+  Arduino: [arduino]
+  Raspberry Pi: [raspberry pi]
+  ESP32/ESP8266: [esp32, esp8266]
+  STM32: [stm32]
+  ARM Cortex: [arm cortex]
+  PIC: [pic]
+  AVR: [avr]
   IoT: [iot, internet das coisas, internet of things]
   Node-RED: [node-red, node red, nodered]
   Robótica: [robotica]
-  Eletrônica: [eletronica, circuitos eletricos, circuitos eletronicos, reparo de componentes eletronicos, pcb, esquematicos, osciloscopio]
+  Eletrônica: [eletronica, circuitos eletricos, circuitos eletronicos, reparo de componentes eletronicos, esquematicos]
+  PCB: [pcb]
+  Osciloscópio: [osciloscopio]
   CFTV: [cftv, cftv ip, cameras ip, cameras de seguranca]
-  Automação Industrial: [automacao industrial, automacao nos setores da industria, automacao no ambiente industrial, clp, plc, scada]
+  Automação Industrial: [automacao industrial, automacao nos setores da industria, automacao no ambiente industrial]
+  CLP/PLC: [clp, plc]
+  SCADA: [scada]
 

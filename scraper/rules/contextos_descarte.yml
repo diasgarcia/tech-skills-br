@@ -75,12 +75,18 @@ aliases_contextuais:
   Storage:
     storage:
       nao_precedido_por: [cloud, cloud object]
-  Criptografia:
+  SSL/TLS:
     tls:
       nao_precedido_por: [divisao, divisao de]
-  SIEM/SOC:
+  SOC:
     soc:
       nao_seguido_por: ["2", ii]
+  Visual Basic:
+    visual basic:
+      nao_seguido_por: [for applications]
+  TOTVS:
+    totvs:
+      nao_precedido_por: [rm]
   MongoDB:
     mongo:
       nao_seguido_por: [like]
