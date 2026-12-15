@@ -24,9 +24,19 @@
     </ng-container>
 
     <ng-container matColumnDef="link">
-      <th mat-header-cell *matHeaderCellDef class="link-col">Link</th>
+      <th mat-header-cell *matHeaderCellDef class="link-col">Acesso</th>
       <td mat-cell *matCellDef="let row" class="link-col">
-        <a [href]="row.href" target="_blank" rel="noopener noreferrer" title="Abrir JSON">↗</a>
+        <div class="link-actions">
+          <button
+            type="button"
+            class="copy-btn"
+            [attr.aria-label]="'Copiar URL de ' + row.endpoint"
+            (click)="copyText(row.href, fullUrl(row.href))"
+          >
+            {{ copiedKey() === row.href ? 'Copiado' : 'Copiar' }}
+          </button>
+          <a [href]="row.href" target="_blank" rel="noopener noreferrer" title="Abrir JSON">↗</a>
+        </div>
       </td>
     </ng-container>
 
@@ -34,6 +44,16 @@
     <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
   </table>
 
-  <div class="card-title terminal-title">Terminal:</div>
-  <pre><code>curl -s https://diasgarcia.github.io/tech-skills-br/api/modalidades/remoto.json | jq .[0:5]</code></pre>
+  <div class="terminal-head">
+    <div class="card-title terminal-title">Terminal:</div>
+    <button
+      type="button"
+      class="copy-btn"
+      aria-label="Copiar comando curl"
+      (click)="copyText('curl', curlCommand)"
+    >
+      {{ copiedKey() === 'curl' ? 'Copiado' : 'Copiar' }}
+    </button>
+  </div>
+  <pre><code>{{ curlCommand }}</code></pre>
 </app-card>

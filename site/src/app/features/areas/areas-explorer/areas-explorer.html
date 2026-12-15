@@ -12,14 +12,14 @@
           <mat-select-trigger>
             <span class="area-trigger-name">{{ currentArea() }}</span>
             @if (currentAreaMeta(); as meta) {
-              <span class="area-trigger-count">({{ meta.vagas }})</span>
+              <span class="area-trigger-count num">({{ meta.vagas }})</span>
             }
           </mat-select-trigger>
           @for (area of areas(); track area.area) {
             <mat-option [value]="area.area">
               <span class="area-option">
                 <span class="area-option-name">{{ area.area }}</span>
-                <span class="area-option-count">{{ area.vagas }}</span>
+                <span class="area-option-count num">{{ area.vagas }}</span>
               </span>
             </mat-option>
           }
@@ -32,8 +32,9 @@
         {{ baseSkills() }} com ao menos uma habilidade identificada.</span
       >
       @if (apiHref(); as href) {
-        <span> · </span>
-        <a [href]="href" target="_blank" rel="noopener noreferrer">JSON da área ↗</a>
+        <a class="area-json-link" [href]="href" target="_blank" rel="noopener noreferrer"
+          >JSON da área ↗</a
+        >
       }
     </p>
   </div>
@@ -42,7 +43,7 @@
     <table mat-table [dataSource]="skillRows()" [trackBy]="trackBySkill" class="skills-table">
       <ng-container matColumnDef="posicao">
         <th mat-header-cell *matHeaderCellDef class="rank-col">#</th>
-        <td mat-cell *matCellDef="let s" class="rank-col rank-cell">{{ s.posicao }}</td>
+        <td mat-cell *matCellDef="let s" class="rank-col rank-cell num">{{ s.posicao }}</td>
       </ng-container>
 
       <ng-container matColumnDef="nome">
@@ -65,12 +66,12 @@
         <th mat-header-cell *matHeaderCellDef class="center-col vagas-col">
           <span class="hide-mobile">Vagas na Área</span><span class="show-mobile">Vagas</span>
         </th>
-        <td mat-cell *matCellDef="let s" class="center-col">{{ s.vagas }}</td>
+        <td mat-cell *matCellDef="let s" class="center-col num">{{ s.vagas }}</td>
       </ng-container>
 
       <ng-container matColumnDef="percentual">
         <th mat-header-cell *matHeaderCellDef class="right-col percent-col">Freq. %</th>
-        <td mat-cell *matCellDef="let s" class="right-col">
+        <td mat-cell *matCellDef="let s" class="right-col num">
           <strong>{{ s.percentual }}%</strong>
         </td>
       </ng-container>

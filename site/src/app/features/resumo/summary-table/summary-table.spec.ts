@@ -36,4 +36,25 @@ describe('SummaryTable', () => {
     expect(bars[0].style.background).toContain('var(--green)');
     expect(element.querySelectorAll('.hide-mobile').length).toBeGreaterThan(0);
   });
+
+  it('emite rowSelected quando clickable está habilitado', () => {
+    const fixture = TestBed.createComponent(SummaryTable);
+    fixture.componentRef.setInput('labelHeader', 'Área');
+    fixture.componentRef.setInput('rows', [
+      { label: 'Backend', vagas: 10, percentual: 50, bold: true },
+    ]);
+    fixture.componentRef.setInput('color', 'var(--accent)');
+    fixture.componentRef.setInput('clickable', true);
+    const selected: string[] = [];
+    fixture.componentInstance.rowSelected.subscribe((label) => selected.push(label));
+    fixture.detectChanges();
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      'button.row-link',
+    );
+    expect(button).toBeTruthy();
+    button!.click();
+
+    expect(selected).toEqual(['Backend']);
+  });
 });

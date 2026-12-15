@@ -38,4 +38,34 @@ describe('ApiDocs', () => {
       'curl -s https://diasgarcia.github.io/tech-skills-br/api/modalidades/remoto.json | jq .[0:5]',
     );
   });
+
+  it('copia a URL de um endpoint e o comando curl para a área de transferência', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+
+    const fixture = TestBed.createComponent(ApiDocs);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+    const endpointCopyBtn = element.querySelector<HTMLButtonElement>('.api-table .copy-btn')!;
+    const curlCopyBtn = element.querySelector<HTMLButtonElement>('.terminal-head .copy-btn')!;
+
+    endpointCopyBtn.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(writeText).toHaveBeenCalledWith(
+      new URL('api/resumo.json', window.location.href).toString(),
+    );
+    expect(endpointCopyBtn.textContent?.trim()).toBe('Copiado');
+
+    curlCopyBtn.click();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(writeText).toHaveBeenCalledWith(
+      'curl -s https://diasgarcia.github.io/tech-skills-br/api/modalidades/remoto.json | jq .[0:5]',
+    );
+    expect(curlCopyBtn.textContent?.trim()).toBe('Copiado');
+  });
 });

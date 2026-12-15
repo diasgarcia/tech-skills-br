@@ -9,11 +9,13 @@
 
 .about-copy {
   width: 100%;
+  max-width: 68ch;
 }
 
 .about-copy p {
   margin-top: 12px;
-  line-height: 1.8;
+  line-height: 1.75;
+  text-wrap: pretty;
 }
 
 .about-copy p:first-child {

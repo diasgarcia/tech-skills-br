@@ -3,21 +3,43 @@
     <div>
       <div class="card-title bold">Navegador de Vagas Recentes</div>
       <p class="hint">
-        Consulte anúncios dos últimos 30 dias, modalidade, localidade e links originais.<br />
-        Combine cidade e termos (ex.: qa ourinhos playwright).
+        Consulte anúncios dos últimos 30 dias, modalidade, localidade e links originais.
       </p>
     </div>
     <div class="filters">
       <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+        <button
+          #searchTip="matTooltip"
+          matPrefix
+          type="button"
+          class="search-info-btn"
+          aria-label="Como pesquisar vagas"
+          [matTooltip]="searchHelp"
+          matTooltipClass="tsbr-tooltip"
+          matTooltipPosition="above"
+          (click)="searchTip.toggle()"
+        >
+          i
+        </button>
         <input
           matInput
           type="text"
-          placeholder="Buscar por título, empresa, área, tecnologia, cidade ou fonte (ex.: linkedin)..."
+          placeholder="Buscar vagas..."
           aria-label="Buscar vagas"
-          title="Combine termos (E lógico) e use o nome da cidade, ex.: qa ourinhos playwright"
           [value]="store.query()"
           (input)="onQuery($event)"
         />
+        @if (store.query()) {
+          <button
+            matSuffix
+            type="button"
+            class="field-clear-btn"
+            aria-label="Limpar busca"
+            (click)="clearQuery()"
+          >
+            ×
+          </button>
+        }
       </mat-form-field>
       <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
         <mat-select
@@ -125,6 +147,11 @@
       <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
       <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
     </table>
+    @if (
+      !store.loading() && !store.error() && store.vagas() !== null && store.visible().length === 0
+    ) {
+      <p class="empty-message">Nenhuma vaga recente encontrada para os filtros aplicados.</p>
+    }
     <button
       mat-stroked-button
       class="tsbr-outlined-btn more-btn"

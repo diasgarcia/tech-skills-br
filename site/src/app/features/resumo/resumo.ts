@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { ApiService } from '../../core/api/api.service';
 import { Card } from '../../shared/ui/card/card';
 import { KpiCards } from './kpi-cards/kpi-cards';
@@ -13,6 +13,7 @@ import { SummaryTable, type SummaryRow } from './summary-table/summary-table';
 })
 export class Resumo {
   protected readonly api = inject(ApiService);
+  readonly areaSelected = output<string>();
 
   protected readonly areasRows = computed<SummaryRow[]>(() =>
     (this.api.areas() ?? []).slice(0, 8).map((item) => ({

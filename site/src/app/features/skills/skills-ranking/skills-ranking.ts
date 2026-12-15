@@ -41,4 +41,8 @@ export class SkillsRanking {
   protected onQuery(event: Event): void {
     this.query.set((event.target as HTMLInputElement).value);
   }
+
+  protected clearQuery(): void {
+    this.query.set('');
+  }
 }

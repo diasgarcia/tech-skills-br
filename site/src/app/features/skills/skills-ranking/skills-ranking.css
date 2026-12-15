@@ -34,6 +34,13 @@ app-card {
   max-width: 100%;
 }
 
+.empty-message {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 20px 12px;
+  font-size: 12px;
+}
+
 .skills-table {
   width: 100%;
   border-collapse: collapse;

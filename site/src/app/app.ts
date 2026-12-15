@@ -46,6 +46,7 @@ export class App {
   private readonly document = inject(DOCUMENT);
 
   protected readonly activeTab = signal<TabId>('resumo');
+  protected readonly selectedArea = signal<string | null>(null);
   protected readonly isTableTab = computed(() => TABLE_TABS.includes(this.activeTab()));
 
   protected readonly statusMessage = computed(() => {
@@ -69,5 +70,10 @@ export class App {
     }
     this.activeTab.set(tabId);
     this.analytics.selectTab(tabId);
+  }
+
+  protected openArea(areaName: string): void {
+    this.selectedArea.set(areaName);
+    this.setTab('areas');
   }
 }

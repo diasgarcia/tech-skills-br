@@ -9,6 +9,21 @@
   transition: 0.1s;
 }
 
+.nav-label {
+  display: inline-grid;
+  align-items: center;
+}
+
+.nav-label::after {
+  content: attr(data-label);
+  font-weight: 700;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  user-select: none;
+  pointer-events: none;
+}
+
 .mat-mdc-outlined-button.nav-btn.active,
 .mat-mdc-outlined-button.nav-btn.active:hover {
   --mat-button-outlined-label-text-color: #000;

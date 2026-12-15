@@ -214,6 +214,10 @@ describe('VagasExplorer', () => {
     expect(rows()).toHaveLength(50);
     expect(scroll.scrollTop).toBe(0);
     expect(element().querySelector<HTMLButtonElement>('#vagas-more')?.hidden).toBe(false);
+    expect(searchInput().getAttribute('placeholder')).toBe('Buscar vagas...');
+    expect(
+      element().querySelector<HTMLButtonElement>('.search-info-btn')?.getAttribute('aria-label'),
+    ).toBe('Como pesquisar vagas');
   });
 
   it('filtra pela modalidade selecionada', async () => {

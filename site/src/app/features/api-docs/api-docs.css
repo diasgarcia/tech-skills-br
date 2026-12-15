@@ -52,18 +52,56 @@
 }
 
 .api-table .link-col {
-  text-align: center;
-  width: 45px;
+  text-align: right;
+  width: 100px;
+  white-space: nowrap;
+}
+
+.link-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .api-table .link-col a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
   font-size: 14px;
   text-decoration: none;
 }
 
+.copy-btn {
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--code-bg);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.copy-btn:hover {
+  color: var(--text-bright);
+  border-color: var(--text-muted);
+}
+
+.terminal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  margin-bottom: 6px;
+}
+
 .terminal-title {
   font-weight: 700;
-  margin-top: 16px;
+  margin-bottom: 0;
 }
 
 pre code {

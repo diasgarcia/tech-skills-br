@@ -9,7 +9,7 @@
       [attr.aria-selected]="activeTab() === tab.id"
       (click)="select(tab.id)"
     >
-      {{ tab.label }}
+      <span class="nav-label" [attr.data-label]="tab.label">{{ tab.label }}</span>
     </button>
   }
 </nav>

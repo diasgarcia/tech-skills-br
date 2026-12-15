@@ -15,6 +15,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
+import { MatTooltipModule } from '@angular/material/tooltip';
 import type { Vaga } from '../../../core/api/api.types';
 import { AnalyticsLink } from '../../../core/analytics/analytics-link.directive';
 import { safeExternalUrl } from '../../../shared/safe-url';
@@ -40,6 +41,7 @@ interface SelectedJob {
     MatInputModule,
     MatSelectModule,
     MatTableModule,
+    MatTooltipModule,
     Badge,
     Card,
     ScrollTable,
@@ -59,6 +61,8 @@ export class VagasExplorer {
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly store = inject(VagasStore);
+  protected readonly searchHelp =
+    'Busque por título, empresa, área, tecnologia, cidade ou fonte (ex.: qa ourinhos playwright, linkedin). Combine termos com espaço.';
   protected readonly displayedColumns = ['titulo', 'empresa', 'area', 'local', 'link'];
   protected readonly trackByJob = (index: number, vaga: Vaga) =>
     vaga.id ?? vaga.url ?? `${vaga.titulo ?? ''}-${index}`;
@@ -86,6 +90,11 @@ export class VagasExplorer {
 
   protected onQuery(event: Event): void {
     this.store.setQuery((event.target as HTMLInputElement).value);
+    this.resetVagasView();
+  }
+
+  protected clearQuery(): void {
+    this.store.setQuery('');
     this.resetVagasView();
   }
 

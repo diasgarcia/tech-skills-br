@@ -33,8 +33,39 @@ app-card {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  align-items: center;
   width: 100%;
   max-width: 520px;
+}
+
+.search-info-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 0.65;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 500;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    color 0.12s,
+    opacity 0.12s;
+}
+
+.search-info-btn:hover,
+.search-info-btn:focus-visible {
+  color: var(--accent);
+  opacity: 1;
 }
 
 .search-field {
@@ -55,6 +86,13 @@ app-card {
 
 .more-btn {
   margin: 10px;
+}
+
+.empty-message {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 20px 12px;
+  font-size: 12px;
 }
 
 .vagas-table {
@@ -138,9 +176,15 @@ app-card {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 34px;
+  min-height: 34px;
+  border-radius: 4px;
   font-size: 14px;
+}
+
+.job-direct-link:hover {
+  background: rgba(88, 166, 255, 0.1);
+  text-decoration: none;
 }
 
 .job-place,

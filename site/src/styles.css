@@ -3,6 +3,7 @@
   --bg: #0d1117;
   --card-bg: #161b22;
   --border: #30363d;
+  --control-border: #484f58;
   --text: #c9d1d9;
   --text-muted: #8b949e;
   --text-bright: #f0f6fc;
@@ -11,6 +12,8 @@
   --amber: #d29922;
   --purple: #bc8cff;
   --code-bg: #0a0c10;
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Tokens do Angular Material alinhados à paleta do site. */
   --mat-sys-primary: var(--accent);
@@ -61,33 +64,48 @@
 
 html {
   height: 100%;
+  color-scheme: dark;
   overflow-y: auto;
   scrollbar-gutter: stable;
-  --footer-height: 40px;
+  scroll-padding-bottom: 56px;
+  --footer-height: 44px;
 }
 
 body {
   min-height: 100%;
   background-color: var(--bg);
   color: var(--text);
-  font-family:
-    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  font-family: var(--font-sans);
   font-size: 13px;
   line-height: 1.5;
-  padding: 16px;
+  padding: 16px 16px calc(var(--footer-height) + 16px);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(88, 166, 255, 0.28);
+  color: var(--text-bright);
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
 }
 
 app-root {
   display: block;
 }
 
-html.table-tab-active,
-body.table-tab-active {
+html.table-tab-active {
   height: 100%;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 body.table-tab-active {
+  height: 100%;
+  overflow: hidden;
   padding-bottom: var(--footer-height);
 }
 
@@ -117,23 +135,39 @@ html.table-tab-active app-root {
 a {
   color: var(--accent);
   text-decoration: none;
+  text-underline-offset: 3px;
 }
 
 a:hover {
   text-decoration: underline;
 }
 
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 .card-title {
   font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--text-muted);
   margin-bottom: 4px;
 }
 
 .card-value {
-  font-size: 20px;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 21px;
   font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--text-bright);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .show-mobile {
@@ -189,9 +223,9 @@ a:hover {
   --mat-button-outlined-label-text-size: 12px;
   --mat-button-outlined-label-text-font: inherit;
   --mat-button-outlined-label-text-tracking: normal;
-  --mat-button-outlined-label-text-weight: 400;
+  --mat-button-outlined-label-text-weight: 500;
   --mat-button-outlined-label-text-color: var(--text-muted);
-  --mat-button-outlined-outline-color: var(--border);
+  --mat-button-outlined-outline-color: var(--control-border);
   --mat-button-outlined-outline-width: 1px;
   --mat-button-outlined-touch-target-display: none;
   background: var(--card-bg);
@@ -243,7 +277,7 @@ a:hover {
 .mat-mdc-form-field .mdc-notched-outline__leading,
 .mat-mdc-form-field .mdc-notched-outline__notch,
 .mat-mdc-form-field .mdc-notched-outline__trailing {
-  border-color: var(--border) !important;
+  border-color: var(--control-border) !important;
 }
 
 .mat-mdc-form-field:hover .mdc-notched-outline__leading,
@@ -338,4 +372,48 @@ div.mat-mdc-select-panel {
 
 .cdk-overlay-backdrop.job-details-backdrop {
   background: rgba(0, 0, 0, 0.6);
+}
+
+.field-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.field-clear-btn:hover {
+  color: var(--text-bright);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tsbr-tooltip .mdc-tooltip__surface {
+  background-color: #1c2128 !important;
+  color: var(--text-bright) !important;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.45;
+  padding: 6px 10px;
+  max-width: 280px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

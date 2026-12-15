@@ -2,10 +2,16 @@
 // pelos tokens do projeto (paleta do site).
 @use '@angular/material' as mat;
 
-$mono-font: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+$sans-font:
+  'Geist',
+  -apple-system,
+  BlinkMacSystemFont,
+  'Segoe UI',
+  sans-serif;
 
 html {
   height: 100%;
+  color-scheme: dark;
   @include mat.theme(
     (
       color: (
@@ -14,8 +20,8 @@ html {
         theme-type: dark,
       ),
       typography: (
-        plain-family: $mono-font,
-        brand-family: $mono-font,
+        plain-family: $sans-font,
+        brand-family: $sans-font,
       ),
       density: -1,
     )
@@ -23,7 +29,6 @@ html {
 }
 
 body {
-  color-scheme: dark;
   background-color: var(--bg);
   color: var(--text);
   margin: 0;

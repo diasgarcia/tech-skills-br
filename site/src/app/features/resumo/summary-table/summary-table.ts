@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { Bar } from '../../../shared/ui/bar/bar';
 
@@ -20,6 +20,8 @@ export class SummaryTable {
   readonly labelHeader = input.required<string>();
   readonly rows = input.required<readonly SummaryRow[]>();
   readonly color = input('var(--accent)');
+  readonly clickable = input(false);
+  readonly rowSelected = output<string>();
 
   protected readonly displayedColumns = ['label', 'vagas', 'percentual', 'bar'];
   protected readonly trackByRow = (_: number, row: SummaryRow) => row.label;

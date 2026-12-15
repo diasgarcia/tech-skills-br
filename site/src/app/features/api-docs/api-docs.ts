@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { MatTableModule } from '@angular/material/table';
 import { Card } from '../../shared/ui/card/card';
 
@@ -19,6 +19,9 @@ interface ApiEndpoint {
 export class ApiDocs {
   protected readonly displayedColumns = ['endpoint', 'descricao', 'link'];
   protected readonly trackByEndpoint = (_: number, row: ApiEndpoint) => row.href;
+  protected readonly copiedKey = signal<string | null>(null);
+  protected readonly curlCommand =
+    'curl -s https://diasgarcia.github.io/tech-skills-br/api/modalidades/remoto.json | jq .[0:5]';
 
   protected readonly endpoints: readonly ApiEndpoint[] = [
     {
@@ -71,4 +74,20 @@ export class ApiDocs {
       code: '/api/senioridades/{slug}.json',
     },
   ];
+
+  protected async copyText(key: string, text: string): Promise<void> {
+    try {
+      await navigator.clipboard?.writeText(text);
+      this.copiedKey.set(key);
+      window.setTimeout(() => {
+        if (this.copiedKey() === key) this.copiedKey.set(null);
+      }, 1800);
+    } catch {
+      // Clipboard indisponível no ambiente
+    }
+  }
+
+  protected fullUrl(href: string): string {
+    return new URL(href, window.location.href).toString();
+  }
 }

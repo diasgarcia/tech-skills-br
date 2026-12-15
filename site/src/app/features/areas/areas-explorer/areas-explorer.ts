@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  signal,
+} from '@angular/core';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatSelectModule } from '@angular/material/select';
 import { MatTableModule } from '@angular/material/table';
@@ -28,6 +36,8 @@ interface AreaSkillRow {
 export class AreasExplorer {
   private readonly api = inject(ApiService);
   private readonly chosenArea = signal<string | null>(null);
+
+  readonly initialArea = input<string | null>(null);
 
   protected readonly displayedColumns = ['posicao', 'nome', 'grupo', 'vagas', 'percentual', 'bar'];
   protected readonly trackBySkill = (_: number, item: AreaSkillRow) => item.nome;
@@ -68,6 +78,13 @@ export class AreasExplorer {
       percentual: skill.percentual,
     })),
   );
+
+  constructor() {
+    effect(() => {
+      const target = this.initialArea();
+      if (target) this.chosenArea.set(target);
+    });
+  }
 
   protected onAreaChange(value: string): void {
     this.chosenArea.set(value);

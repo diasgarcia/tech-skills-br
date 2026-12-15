@@ -148,4 +148,35 @@ describe('App', () => {
     await settle();
     http.expectNone(API_ENDPOINTS.vagasRecentes);
   });
+
+  it('navega para Explorador por Área ao clicar em uma área no Resumo', async () => {
+    createApp();
+    await settle();
+    const requests = expectInitialRequests();
+    requests.resumo.flush(
+      makeResumo({
+        areas: [
+          { area: 'Suporte Técnico', vagas: 100, percentual: 60 },
+          { area: 'Backend', vagas: 60, percentual: 40 },
+        ],
+      }),
+    );
+    requests.tecnologias.flush([makeTecnologia()]);
+    requests.areas.flush([makeArea({ area: 'Suporte Técnico' }), makeArea({ area: 'Backend' })]);
+    await settle();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const areaButtons = Array.from(element.querySelectorAll<HTMLButtonElement>('button.row-link'));
+    expect(areaButtons.map((b) => b.textContent?.trim())).toContain('Backend');
+
+    areaButtons.find((b) => b.textContent?.trim() === 'Backend')!.click();
+    fixture.detectChanges();
+    await settle();
+
+    const navButtons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('app-tabs-nav button'),
+    );
+    expect(navButtons[2].classList.contains('active')).toBe(true);
+    expect(element.querySelector('.area-trigger-name')?.textContent?.trim()).toBe('Backend');
+  });
 });

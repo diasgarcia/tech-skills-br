@@ -3,7 +3,13 @@
 <div class="summary-grid">
   <app-card>
     <div class="card-title bold">Distribuição por Área Técnica (Top 8)</div>
-    <app-summary-table labelHeader="Área" [rows]="areasRows()" color="var(--accent)" />
+    <app-summary-table
+      labelHeader="Área"
+      [rows]="areasRows()"
+      color="var(--accent)"
+      [clickable]="true"
+      (rowSelected)="areaSelected.emit($event)"
+    />
 
     <div class="card-title bold section-gap">Senioridade</div>
     <app-summary-table

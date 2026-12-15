@@ -91,11 +91,14 @@ footer {
   }
 
   .footer-links {
-    gap: 10px;
+    gap: 4px;
   }
 
   .footer-link {
-    padding: 3px;
+    min-width: 38px;
+    min-height: 38px;
+    justify-content: center;
+    padding: 6px;
     color: var(--text-muted);
   }
 
