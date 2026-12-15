@@ -6,7 +6,7 @@
   },
   "features": {
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22"
+      "version": "24"
     },
     "ghcr.io/devcontainers/features/github-cli:1": {
       "version": "latest"
@@ -20,7 +20,7 @@
     "VIRTUAL_ENV": "/opt/venv"
   },
   "remoteEnv": {
-    "PATH": "/opt/venv/bin:${containerEnv:PATH}"
+    "PATH": "/opt/venv/bin:${containerWorkspaceFolder}/site/node_modules/.bin:${containerEnv:PATH}"
   },
   "forwardPorts": [8000],
   "portsAttributes": {
@@ -45,7 +45,10 @@
         "ms-python.python",
         "charliermarsh.ruff",
         "redhat.vscode-yaml",
-        "qwtel.sqlite-viewer"
+        "qwtel.sqlite-viewer",
+        "angular.ng-template",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode"
       ]
     }
   }
