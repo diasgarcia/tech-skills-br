@@ -2,9 +2,9 @@
 
 on:
   push:
-    branches: [ main, feat/site-angular ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, feat/site-angular ]
+    branches: [ main ]
 
 jobs:
   test:
