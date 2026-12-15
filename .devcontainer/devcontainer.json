@@ -22,10 +22,14 @@
   "remoteEnv": {
     "PATH": "/opt/venv/bin:${containerWorkspaceFolder}/site/node_modules/.bin:${containerEnv:PATH}"
   },
-  "forwardPorts": [8000],
+  "forwardPorts": [4200, 8000],
   "portsAttributes": {
+    "4200": {
+      "label": "Preview Angular (ng serve)",
+      "onAutoForward": "notify"
+    },
     "8000": {
-      "label": "Preview local do site",
+      "label": "Preview estático do site",
       "onAutoForward": "notify"
     }
   },
