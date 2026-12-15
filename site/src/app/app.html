@@ -1,0 +1,69 @@
+<div class="container" [class.is-table-tab]="isTableTab()">
+  <header>
+    <div class="title-row">
+      <div>
+        <h1>tech-skills-br</h1>
+        <p class="subtitle">
+          Mapeamento das habilidades citadas em anúncios de vagas de entrada em tecnologia no Brasil
+        </p>
+      </div>
+    </div>
+
+    <app-tabs-nav [activeTab]="activeTab()" (tabSelected)="setTab($event)" />
+  </header>
+
+  <div
+    id="data-status"
+    class="data-status"
+    role="status"
+    aria-live="polite"
+    [hidden]="!api.loading() && !api.error()"
+  >
+    <span id="data-status-message">{{ statusMessage() }}</span>
+    <button
+      mat-stroked-button
+      class="tsbr-outlined-btn retry-btn"
+      id="data-retry"
+      type="button"
+      [hidden]="!api.error()"
+      (click)="api.load()"
+    >
+      Tentar novamente
+    </button>
+  </div>
+
+  @switch (activeTab()) {
+    @case ('resumo') {
+      <app-resumo />
+    }
+    @case ('skills') {
+      @defer (when activeTab() === 'skills') {
+        <app-skills-ranking />
+      }
+    }
+    @case ('areas') {
+      @defer (when activeTab() === 'areas') {
+        <app-areas-explorer />
+      }
+    }
+    @case ('vagas') {
+      @defer (when activeTab() === 'vagas') {
+        <app-vagas-explorer />
+      }
+    }
+    @case ('api') {
+      @defer (when activeTab() === 'api') {
+        <app-api-docs />
+      }
+    }
+    @case ('sobre') {
+      @defer (when activeTab() === 'sobre') {
+        <app-sobre />
+      }
+    }
+  }
+
+  <app-footer />
+</div>
+
+<app-consent-dialog />

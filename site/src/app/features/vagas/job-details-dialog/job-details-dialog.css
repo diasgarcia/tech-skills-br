@@ -1,0 +1,125 @@
+:host {
+  display: block;
+}
+
+.job-details {
+  width: 100%;
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--card-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+}
+
+.job-details-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.job-details-close {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  font-size: 20px;
+  line-height: 1;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--card-bg);
+}
+
+.job-details-close:hover {
+  color: var(--text-bright);
+  border-color: var(--text-muted);
+}
+
+:host(.hover-panel) .job-details-close {
+  display: none;
+}
+
+.job-details h2 {
+  font-size: 14px;
+  color: var(--text-bright);
+  margin: 8px 0 4px;
+  overflow-wrap: anywhere;
+}
+
+#job-details-company {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+
+#job-details-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+#job-details-fields > div {
+  display: grid;
+  grid-template-columns: 95px 1fr;
+  gap: 12px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+#job-details-fields dt {
+  color: var(--text-muted);
+}
+
+#job-details-fields dd {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.job-details-skills {
+  margin-top: 12px;
+}
+
+.job-details h3 {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+
+#job-details-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  max-height: 110px;
+  overflow: auto;
+}
+
+.job-details-note {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+p.job-details-note {
+  margin: 14px 0 12px;
+}
+
+#job-details-link {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.mat-mdc-outlined-button.job-details-source {
+  --mat-button-outlined-container-height: 32px;
+  --mat-button-outlined-label-text-color: var(--accent);
+  --mat-button-outlined-outline-color: var(--accent);
+  text-decoration: none;
+}
+
+.mat-mdc-outlined-button.job-details-source:hover {
+  --mat-button-outlined-label-text-color: var(--text-bright);
+  --mat-button-outlined-outline-color: var(--accent);
+}

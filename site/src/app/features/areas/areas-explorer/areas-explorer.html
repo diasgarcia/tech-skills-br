@@ -1,0 +1,96 @@
+<app-card>
+  <div class="areas-header">
+    <div class="areas-title-row">
+      <span class="card-title bold areas-label">Habilidades mais citadas em</span>
+      <mat-form-field appearance="outline" class="area-select-field" subscriptSizing="dynamic">
+        <mat-select
+          aria-label="Selecione a especialidade"
+          panelClass="area-select-panel"
+          [value]="currentArea()"
+          (selectionChange)="onAreaChange($event.value)"
+        >
+          <mat-select-trigger>
+            <span class="area-trigger-name">{{ currentArea() }}</span>
+            @if (currentAreaMeta(); as meta) {
+              <span class="area-trigger-count">({{ meta.vagas }})</span>
+            }
+          </mat-select-trigger>
+          @for (area of areas(); track area.area) {
+            <mat-option [value]="area.area">
+              <span class="area-option">
+                <span class="area-option-name">{{ area.area }}</span>
+                <span class="area-option-count">{{ area.vagas }}</span>
+              </span>
+            </mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    </div>
+    <p class="hint" id="area-detail-subtitle">
+      <span
+        >{{ areaInfo().total_vagas }} anúncios na área. Frequência calculada sobre
+        {{ baseSkills() }} com ao menos uma habilidade identificada.</span
+      >
+      @if (apiHref(); as href) {
+        <span> · </span>
+        <a [href]="href" target="_blank" rel="noopener noreferrer">JSON da área ↗</a>
+      }
+    </p>
+  </div>
+
+  <app-scroll-table>
+    <table mat-table [dataSource]="skillRows()" [trackBy]="trackBySkill" class="skills-table">
+      <ng-container matColumnDef="posicao">
+        <th mat-header-cell *matHeaderCellDef class="rank-col">#</th>
+        <td mat-cell *matCellDef="let s" class="rank-col rank-cell">{{ s.posicao }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="nome">
+        <th mat-header-cell *matHeaderCellDef class="technology-col">Tecnologia</th>
+        <td mat-cell *matCellDef="let s" class="technology-col">
+          <strong>{{ s.nome }}</strong>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="grupo">
+        <th mat-header-cell *matHeaderCellDef class="hide-mobile center-col category-col">
+          Categoria
+        </th>
+        <td mat-cell *matCellDef="let s" class="hide-mobile center-col">
+          <app-badge>{{ s.grupo }}</app-badge>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="vagas">
+        <th mat-header-cell *matHeaderCellDef class="center-col vagas-col">
+          <span class="hide-mobile">Vagas na Área</span><span class="show-mobile">Vagas</span>
+        </th>
+        <td mat-cell *matCellDef="let s" class="center-col">{{ s.vagas }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="percentual">
+        <th mat-header-cell *matHeaderCellDef class="right-col percent-col">Freq. %</th>
+        <td mat-cell *matCellDef="let s" class="right-col">
+          <strong>{{ s.percentual }}%</strong>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="bar">
+        <th mat-header-cell *matHeaderCellDef class="hide-mobile proportion-col">Proporção</th>
+        <td mat-cell *matCellDef="let s" class="hide-mobile proportion-col">
+          <app-bar [percent]="s.percentual" color="var(--purple)" />
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+    </table>
+
+    @if ((areaInfo().skills ?? []).length === 0) {
+      <p class="empty-message">
+        Nenhuma habilidade foi identificada nos textos disponíveis desta área. Isso pode ocorrer por
+        texto incompleto ou termos fora do vocabulário.
+      </p>
+    }
+  </app-scroll-table>
+</app-card>

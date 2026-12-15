@@ -1,0 +1,23 @@
+<app-kpi-cards [resumo]="api.resumo()" />
+
+<div class="summary-grid">
+  <app-card>
+    <div class="card-title bold">Distribuição por Área Técnica (Top 8)</div>
+    <app-summary-table labelHeader="Área" [rows]="areasRows()" color="var(--accent)" />
+
+    <div class="card-title bold section-gap">Senioridade</div>
+    <app-summary-table
+      labelHeader="Senioridade"
+      [rows]="senioridadesRows()"
+      color="var(--purple)"
+    />
+  </app-card>
+
+  <app-card>
+    <div class="card-title bold">Macrorregiões do Brasil</div>
+    <app-summary-table labelHeader="Região" [rows]="regioesRows()" color="var(--green)" />
+
+    <div class="card-title bold section-gap">Modalidade de Trabalho</div>
+    <app-summary-table labelHeader="Modalidade" [rows]="modalidadesRows()" color="var(--amber)" />
+  </app-card>
+</div>

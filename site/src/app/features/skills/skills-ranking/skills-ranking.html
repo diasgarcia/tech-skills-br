@@ -1,0 +1,68 @@
+<app-card>
+  <div class="skills-header">
+    <div>
+      <div class="card-title bold">Tecnologias Mais Citadas nos Anúncios</div>
+      <p class="hint">
+        Frequência entre os anúncios com ao menos uma habilidade identificada. Uma vaga pode citar
+        várias habilidades.
+      </p>
+    </div>
+    <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+      <input
+        matInput
+        type="text"
+        placeholder="Filtrar tecnologia..."
+        aria-label="Filtrar tecnologia"
+        [value]="query()"
+        (input)="onQuery($event)"
+      />
+    </mat-form-field>
+  </div>
+
+  <app-scroll-table>
+    <table mat-table [dataSource]="items()" [trackBy]="trackBySkill" class="skills-table">
+      <ng-container matColumnDef="posicao">
+        <th mat-header-cell *matHeaderCellDef class="rank-col">#</th>
+        <td mat-cell *matCellDef="let t" class="rank-col rank-cell">{{ t.posicao }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="nome">
+        <th mat-header-cell *matHeaderCellDef class="technology-col">Tecnologia</th>
+        <td mat-cell *matCellDef="let t" class="technology-col">
+          <strong>{{ t.nome }}</strong>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="grupo">
+        <th mat-header-cell *matHeaderCellDef class="hide-mobile center-col category-col">
+          Categoria
+        </th>
+        <td mat-cell *matCellDef="let t" class="hide-mobile center-col">
+          <app-badge>{{ t.grupo }}</app-badge>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="vagas">
+        <th mat-header-cell *matHeaderCellDef class="center-col vagas-col">Vagas</th>
+        <td mat-cell *matCellDef="let t" class="center-col">{{ t.vagas }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="percentual">
+        <th mat-header-cell *matHeaderCellDef class="right-col percent-col">Freq. %</th>
+        <td mat-cell *matCellDef="let t" class="right-col">
+          <strong>{{ t.percentual_total }}%</strong>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="bar">
+        <th mat-header-cell *matHeaderCellDef class="hide-mobile proportion-col">Proporção</th>
+        <td mat-cell *matCellDef="let t" class="hide-mobile proportion-col">
+          <app-bar [percent]="t.percentual_total" />
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+    </table>
+  </app-scroll-table>
+</app-card>

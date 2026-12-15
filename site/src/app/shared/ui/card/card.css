@@ -1,0 +1,31 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background-color: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: none;
+  color: var(--text);
+  padding: var(--card-padding, 14px);
+}
+
+@media (max-width: 768px) {
+  .card {
+    min-width: 0;
+    padding: var(--card-padding, 10px);
+  }
+}
+
+@media (max-width: 420px) {
+  .card {
+    padding: var(--card-padding, 9px);
+  }
+}

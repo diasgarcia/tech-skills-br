@@ -1,0 +1,58 @@
+<div class="job-details">
+  <div class="job-details-heading">
+    <div class="card-title">Anúncio da amostra</div>
+    <button
+      mat-icon-button
+      class="job-details-close"
+      type="button"
+      aria-label="Fechar detalhes"
+      (click)="close()"
+    >
+      ×
+    </button>
+  </div>
+  <h2 id="job-details-title">{{ title() }}</h2>
+  <p id="job-details-company">{{ company() }}</p>
+  <div id="job-details-tags">
+    @for (tag of tags(); track $index) {
+      <app-badge [attr.title]="tag.title || null">{{ tag.text }}</app-badge>
+    }
+  </div>
+  <dl id="job-details-fields">
+    @for (field of fields(); track field.label) {
+      <div>
+        <dt>{{ field.label }}</dt>
+        <dd>{{ field.value || 'Não informado' }}</dd>
+      </div>
+    }
+  </dl>
+  <div class="job-details-skills">
+    <h3>Habilidades identificadas</h3>
+    <div id="job-details-skills">
+      @for (tech of skills(); track $index) {
+        <app-badge variant="accent">{{ tech }}</app-badge>
+      } @empty {
+        <span class="job-details-note">Nenhuma habilidade identificada.</span>
+      }
+    </div>
+  </div>
+  <p class="job-details-note">
+    Consulte a descrição completa e a disponibilidade da vaga no portal de origem.
+  </p>
+  <div id="job-details-link">
+    @if (sourceUrl(); as href) {
+      <a
+        mat-stroked-button
+        class="tsbr-outlined-btn job-details-source"
+        [href]="href"
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Abrir vaga"
+        appAnalyticsLink="job_source"
+        >Abrir na fonte ↗</a
+      >
+    } @else {
+      <span class="job-details-note">Link indisponível.</span>
+    }
+  </div>
+</div>

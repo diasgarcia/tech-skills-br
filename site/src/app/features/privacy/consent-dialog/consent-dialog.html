@@ -1,0 +1,53 @@
+<dialog
+  #dialog
+  id="analytics-consent"
+  class="analytics-consent"
+  aria-labelledby="analytics-title"
+  aria-describedby="analytics-description"
+  (close)="onNativeClose()"
+>
+  <h2 id="analytics-title">Medição de acessos</h2>
+  <p id="analytics-description">
+    Podemos usar o Google Analytics para medir acessos, uso das abas e cliques em links? A medição
+    só começa se você aceitar. O site funciona sem ela.
+  </p>
+  <details>
+    <summary>Sobre os dados</summary>
+    <p>
+      O Google recebe dados de navegação e do dispositivo e pode estimar a localização. A medição
+      usa cookies, sem recursos de publicidade. Não enviamos o texto digitado nas buscas nos eventos
+      do site.
+    </p>
+    <p>
+      Sua escolha fica salva neste navegador por até 180 dias. Você pode mudar em Privacidade, no
+      rodapé. Ao revogar, removemos os cookies desta integração e recarregamos a página para
+      interromper a medição.
+    </p>
+    <a href="https://policies.google.com/privacy?hl=pt-BR" target="_blank" rel="noopener noreferrer"
+      >Política de privacidade do Google ↗</a
+    >
+  </details>
+  <p id="analytics-local-note" [hidden]="analytics.production">
+    Prévia local: nenhum dado de uso é enviado.
+  </p>
+  <div class="analytics-actions">
+    <button
+      mat-stroked-button
+      class="tsbr-outlined-btn nav-btn"
+      id="analytics-reject"
+      type="button"
+      (click)="reject()"
+    >
+      Recusar
+    </button>
+    <button
+      mat-stroked-button
+      class="tsbr-outlined-btn nav-btn"
+      id="analytics-accept"
+      type="button"
+      (click)="accept()"
+    >
+      Aceitar
+    </button>
+  </div>
+</dialog>

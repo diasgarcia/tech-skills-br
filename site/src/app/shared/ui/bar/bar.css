@@ -1,0 +1,17 @@
+:host {
+  display: block;
+}
+
+.bar-wrap {
+  width: 100%;
+  background: #21262d;
+  height: 10px;
+  border-radius: 2px;
+  overflow: hidden;
+  display: flex;
+}
+
+.bar-fill {
+  background: var(--accent);
+  height: 100%;
+}
