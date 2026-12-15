@@ -1,6 +1,6 @@
 # Organização do código
 
-O projeto usa funções para regras e transformações. Classes encapsulam conexões, clientes e estado de execução. Não há uma API HTTP neste repositório: `storage/` contém persistência SQLite; `site/` contém o painel estático que consome os JSON publicados em `/api/*.json`.
+O projeto usa funções para regras e transformações. Classes encapsulam conexões, clientes e estado de execução. Não há uma API HTTP neste repositório: `storage/` contém persistência SQLite; `site/` contém o painel Angular (standalone, signals, `OnPush` e Angular Material) que consome os JSON publicados em `/api/*.json`.
 
 | Responsabilidade | Local |
 | --- | --- |
@@ -19,7 +19,7 @@ O projeto usa funções para regras e transformações. Classes encapsulam conex
 | Validação e entrega de snapshots | `storage/snapshots.py`, `scripts/release_snapshot.py` |
 | Exportação e publicação do Parquet | `scripts/export_kaggle.py` |
 | Dados do site, relatório e gráficos | `scripts/export_pages_data.py`, `scripts/report_db.py`, `scripts/export_readme_charts.py` |
-| Interface e montagem do Pages | `site/`, `scripts/build_pages.py` |
+| Interface Angular e montagem do Pages | `site/`, `scripts/build_pages.py` (copia `site/dist/tech-skills-br/browser`) |
 
 Os scripts de importação e enriquecimento ainda coordenam parte das regras e da persistência. A separação é incremental; não foi criada uma camada genérica de serviços ou repositórios.
 
@@ -165,7 +165,7 @@ O Hugging Face usa a variável `HF_REPO_ID` no formato `usuário/dataset` e o se
 
 As localidades usam o normalizador comum na coleta, na importação e na exportação JSON. Quando o estado está explícito, o formato é `Cidade, UF`, inclusive para estados escritos por extenso. País redundante é removido somente quando a UF foi identificada. Sem UF, a cidade e o país informado são preservados. Não inferimos estado pelo nome da cidade ou pelo polo. Variações de local remoto viram `Remoto` e de abrangência nacional viram `Brasil`, sem mudar a classificação de modalidade.
 
-O site carrega `site/analytics.js`, incluído pelo build do Pages. O Google Analytics só é ativado no endereço publicado e após o aceite do visitante. O botão Privacidade permite rever a escolha. Os eventos próprios registram abas e cliques em links, sem enviar texto de buscas ou dados de anúncios. Localhost não envia estatísticas. A medição de acessos é separada do banco e das métricas de coleta.
+O site Angular usa `AnalyticsService` (Core) e `ConsentDialog` (Privacidade) com as mesmas regras LGPD/GA4: o Google Analytics só é ativado no endereço publicado e após o aceite do visitante; a escolha vale por 180 dias; o botão Privacidade permite rever a escolha; ao revogar, os cookies `tsbr_*` são removidos e a página é recarregada; a escolha é sincronizada entre abas. Os eventos próprios registram abas e cliques em links via diretiva `AnalyticsLink`, sem enviar texto de buscas ou dados de anúncios. Localhost não envia estatísticas. A medição de acessos é separada do banco e das métricas de coleta.
 
 O corpo do commit diário e o relatório Markdown destacam as vagas novas que ainda
 estão na base e entraram naquele dia. Os dois recebem a mesma data do workflow.
@@ -208,7 +208,7 @@ Avisos do Vagas.com sobre candidaturas de cidades próximas viram
 `Cidade / UF e Região`. Um aviso de candidaturas nacionais não muda o local
 de trabalho para Brasil nem define modalidade remota.
 
-O frontend usa texto do DOM para conteúdo dos anúncios e aceita apenas links HTTP(S). HTML, CSS e JavaScript ficam separados, sem framework novo. Os testes executam o JavaScript em um DOM simulado; a aparência em navegadores reais ainda requer conferência visual.
+O frontend Angular interpola os dados dos anúncios como texto (sem `innerHTML`) e aceita apenas links HTTP(S) via `safeExternalUrl` + sanitização do Angular. A estrutura segue features standalone (`core/`, `shared/`, `layout/`, `features/`), estado com signals, `OnPush`, `@if`/`@for`/`@defer` por aba e Angular Material (sem Router, abas por signal). O build usa `site/public/api/` para os JSON gerados e `site/dist/tech-skills-br/browser` como saída. Os testes de componentes/serviços usam Vitest (TestBed/jsdom); a conferência visual é feita em navegador real.
 
 ### Detalhes dos anúncios
 

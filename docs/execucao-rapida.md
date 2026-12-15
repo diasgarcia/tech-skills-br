@@ -127,10 +127,13 @@ inválida e outros alertas altos continuam impedindo a publicação.
 python scripts/export_seed.py
 python scripts/report_db.py
 python scripts/export_pages_data.py
+cd site; npm ci; npm run build -- --base-href /tech-skills-br/; cd ..
 python scripts/build_pages.py
 python scripts/export_readme_charts.py --output-dir _site/assets
 python scripts/export_kaggle.py --export-only
 ```
+
+O painel em `site/` usa Angular 22 + Angular Material e exige Node 24 (`.nvmrc`). `export_pages_data.py` grava em `site/public/api/`, o build do Angular copia a pasta para `site/dist/tech-skills-br/browser` e `build_pages.py` monta `_site/` a partir desse `dist`.
 
 Estes comandos não publicam nada. Os leitores exigem um banco existente. Os comandos de banco aceitam `--db`; sem ele, usam `DATABASE_URL`, depois `VAGAS_DB` e, por fim, `data/vagas.db`.
 
