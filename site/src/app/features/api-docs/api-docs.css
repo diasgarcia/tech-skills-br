@@ -1,0 +1,128 @@
+:host {
+  display: block;
+}
+
+.bright-title {
+  font-weight: 700;
+  color: var(--text-bright);
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 4px;
+}
+
+.api-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 14px 0;
+  font-size: 12px;
+  background: transparent;
+}
+
+.api-table .mat-mdc-header-row,
+.api-table .mat-mdc-row {
+  height: auto;
+  background: transparent;
+}
+
+.api-table .mat-mdc-header-cell {
+  color: var(--text-muted);
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  height: auto;
+}
+
+.api-table .mat-mdc-cell {
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  height: auto;
+}
+
+.api-table .mat-mdc-row:hover .mat-mdc-cell {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.api-table .link-col {
+  text-align: right;
+  width: 100px;
+  white-space: nowrap;
+}
+
+.link-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.api-table .link-col a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.copy-btn {
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--code-bg);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 11px;
+  padding: 2px 7px;
+  cursor: pointer;
+}
+
+.copy-btn:hover {
+  color: var(--text-bright);
+  border-color: var(--text-muted);
+}
+
+.terminal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 16px;
+  margin-bottom: 6px;
+}
+
+.terminal-title {
+  font-weight: 700;
+  margin-bottom: 0;
+}
+
+pre code {
+  display: block;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  padding: 10px;
+  border-radius: 4px;
+  font-size: 11px;
+  color: var(--text-bright);
+  overflow-x: auto;
+}
+
+@media (max-width: 768px) {
+  .api-table {
+    font-size: 11px;
+  }
+
+  .api-table .mat-mdc-header-cell,
+  .api-table .mat-mdc-cell {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+}

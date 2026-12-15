@@ -1,0 +1,24 @@
+<div class="grid-kpi">
+  <app-card>
+    <div class="card-title">Amostra Total de Vagas</div>
+    <div class="card-value" id="kpi-total">{{ totalText() }}</div>
+    <p class="kpi-note" id="kpi-periodo">{{ periodText() }}</p>
+  </app-card>
+  <app-card>
+    <div class="card-title">Empresas Contratantes</div>
+    <div class="card-value" id="kpi-empresas">{{ empresasText() }}</div>
+    <p class="kpi-note">Empresas únicas catalogadas</p>
+  </app-card>
+  <app-card>
+    <div class="card-title">Skill com maior presença</div>
+    <div class="card-value kpi-green" id="kpi-top-skill">{{ topSkill().nome }}</div>
+    <p class="kpi-note" id="kpi-top-skill-count" [attr.title]="topSkill().title || null">
+      {{ topSkill().countText }}
+    </p>
+  </app-card>
+  <app-card>
+    <div class="card-title" id="kpi-top-mod-title">{{ topModalidade().title }}</div>
+    <div class="card-value" id="kpi-top-mod-value">{{ topModalidade().value }}</div>
+    <p class="kpi-note" id="kpi-top-mod-sub">{{ topModalidade().sub }}</p>
+  </app-card>
+</div>

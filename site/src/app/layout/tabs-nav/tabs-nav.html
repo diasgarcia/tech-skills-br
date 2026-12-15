@@ -1,0 +1,15 @@
+<nav class="nav-tabs" role="tablist" aria-label="Seções do site">
+  @for (tab of tabs; track tab.id) {
+    <button
+      mat-stroked-button
+      type="button"
+      class="tsbr-outlined-btn nav-btn"
+      role="tab"
+      [class.active]="activeTab() === tab.id"
+      [attr.aria-selected]="activeTab() === tab.id"
+      (click)="select(tab.id)"
+    >
+      <span class="nav-label" [attr.data-label]="tab.label">{{ tab.label }}</span>
+    </button>
+  }
+</nav>

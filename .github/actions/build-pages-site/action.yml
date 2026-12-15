@@ -22,6 +22,20 @@ inputs:
 runs:
   using: composite
   steps:
+    - name: Configurar Node.js (.nvmrc do site)
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: site/.nvmrc
+        cache: npm
+        cache-dependency-path: site/package-lock.json
+
+    - name: Instalar dependencias e compilar o site Angular
+      shell: bash
+      run: |
+        cd site
+        npm ci
+        npm run build -- --base-href /tech-skills-br/
+
     - name: Montar arquivos estaticos e graficos do Pages
       shell: bash
       env:

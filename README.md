@@ -48,6 +48,7 @@ Detalhes sobre fontes, critérios, limitações e decisões estão na [wiki do p
 ## Execução local
 
 O guia de [execução rápida](docs/execucao-rapida.md) contém os comandos necessários para preparar o ambiente e consultar a base.
+O painel em `site/` usa Angular 22 + Angular Material (Node 24, definido em `site/.nvmrc`); os comandos do frontend estão em [site/README.md](site/README.md).
 Para contribuir com o código, consulte a [organização dos módulos e seus contratos](docs/arquitetura.md).
 
 ## Licença

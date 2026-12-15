@@ -1,0 +1,419 @@
+/* Tokens do projeto e reset global. Estilos de cada peça ficam nos componentes. */
+:root {
+  --bg: #0d1117;
+  --card-bg: #161b22;
+  --border: #30363d;
+  --control-border: #484f58;
+  --text: #c9d1d9;
+  --text-muted: #8b949e;
+  --text-bright: #f0f6fc;
+  --accent: #58a6ff;
+  --green: #3fb950;
+  --amber: #d29922;
+  --purple: #bc8cff;
+  --code-bg: #0a0c10;
+  --font-sans: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Tokens do Angular Material alinhados à paleta do site. */
+  --mat-sys-primary: var(--accent);
+  --mat-sys-on-primary: #000;
+  --mat-sys-secondary: var(--green);
+  --mat-sys-tertiary: var(--purple);
+  --mat-sys-surface: var(--card-bg);
+  --mat-sys-surface-dim: var(--bg);
+  --mat-sys-surface-bright: var(--card-bg);
+  --mat-sys-surface-container-lowest: var(--code-bg);
+  --mat-sys-surface-container-low: var(--bg);
+  --mat-sys-surface-container: var(--card-bg);
+  --mat-sys-surface-container-high: var(--card-bg);
+  --mat-sys-surface-container-highest: var(--card-bg);
+  --mat-sys-on-surface: var(--text);
+  --mat-sys-on-surface-variant: var(--text-muted);
+  --mat-sys-background: var(--bg);
+  --mat-sys-on-background: var(--text);
+  --mat-sys-outline: var(--border);
+  --mat-sys-outline-variant: var(--border);
+  --mat-sys-error: #f85149;
+  --mat-sys-on-error: #000;
+  --mat-select-panel-background-color: var(--card-bg);
+  --mat-select-enabled-arrow-color: var(--text-muted);
+  --mat-select-focused-arrow-color: var(--accent);
+  --mat-select-trigger-text-size: 12px;
+  --mat-select-trigger-text-line-height: 18px;
+  --mat-select-trigger-text-tracking: normal;
+  --mat-option-label-text-size: 12px;
+  --mat-option-label-text-line-height: 18px;
+  --mat-option-label-text-tracking: normal;
+  --mat-option-label-text-color: var(--text);
+  --mat-option-selected-state-label-text-color: var(--accent);
+  --mat-option-selected-state-layer-color: rgba(88, 166, 255, 0.14);
+  --mat-option-hover-state-layer-color: rgba(255, 255, 255, 0.05);
+  --mat-option-focus-state-layer-color: rgba(255, 255, 255, 0.08);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  height: 100%;
+  color-scheme: dark;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-bottom: 56px;
+  --footer-height: 44px;
+}
+
+body {
+  min-height: 100%;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 16px 16px calc(var(--footer-height) + 16px);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(88, 166, 255, 0.28);
+  color: var(--text-bright);
+}
+
+code,
+pre {
+  font-family: var(--font-mono);
+}
+
+app-root {
+  display: block;
+}
+
+html.table-tab-active {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+body.table-tab-active {
+  height: 100%;
+  overflow: hidden;
+  padding-bottom: var(--footer-height);
+}
+
+html.table-tab-active app-root {
+  height: 100%;
+}
+
+/* Scrollbar discreta integrada ao tema escuro */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.card-value {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 21px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-bright);
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.show-mobile {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  html {
+    --footer-height: calc(43px + env(safe-area-inset-bottom));
+  }
+
+  body {
+    padding: 10px 10px calc(54px + env(safe-area-inset-bottom));
+    font-size: 12px;
+  }
+
+  body.table-tab-active {
+    padding-bottom: var(--footer-height);
+  }
+
+  .card-value {
+    font-size: 17px;
+  }
+
+  .hide-mobile {
+    display: none !important;
+  }
+
+  .show-mobile {
+    display: block !important;
+  }
+}
+
+@media (max-width: 420px) {
+  body {
+    padding: 8px 8px calc(52px + env(safe-area-inset-bottom));
+  }
+
+  body.table-tab-active {
+    padding-bottom: var(--footer-height);
+  }
+
+  .card-title {
+    font-size: 10px;
+  }
+}
+
+/* Ajustes visuais dos componentes Angular Material para o tema compacto do site. */
+.mat-mdc-outlined-button.tsbr-outlined-btn {
+  --mat-button-outlined-container-height: 30px;
+  --mat-button-outlined-container-shape: 4px;
+  --mat-button-outlined-horizontal-padding: 12px;
+  --mat-button-outlined-label-text-size: 12px;
+  --mat-button-outlined-label-text-font: inherit;
+  --mat-button-outlined-label-text-tracking: normal;
+  --mat-button-outlined-label-text-weight: 500;
+  --mat-button-outlined-label-text-color: var(--text-muted);
+  --mat-button-outlined-outline-color: var(--control-border);
+  --mat-button-outlined-outline-width: 1px;
+  --mat-button-outlined-touch-target-display: none;
+  background: var(--card-bg);
+  min-width: 0;
+  line-height: 1;
+}
+
+.mat-mdc-outlined-button.tsbr-outlined-btn:hover {
+  --mat-button-outlined-label-text-color: var(--text-bright);
+  --mat-button-outlined-outline-color: var(--text-muted);
+}
+
+.mat-mdc-form-field {
+  --mat-form-field-container-height: 32px;
+  --mat-form-field-container-vertical-padding: 6px;
+  font-size: 12px;
+}
+
+.mat-mdc-form-field .mat-mdc-form-field-infix {
+  min-height: 0;
+  padding-top: 7px;
+  padding-bottom: 7px;
+  line-height: 18px;
+}
+
+.mat-mdc-form-field .mat-mdc-text-field-wrapper {
+  background-color: var(--code-bg);
+  padding: 0 10px;
+  line-height: 18px;
+}
+
+.mat-mdc-form-field input.mat-mdc-input-element {
+  line-height: 18px;
+  height: 18px;
+}
+
+.mat-mdc-select .mat-mdc-select-trigger {
+  height: 18px;
+}
+
+.mat-mdc-select .mat-mdc-select-value {
+  line-height: 18px;
+}
+
+.mat-mdc-select .mat-mdc-select-arrow-wrapper {
+  height: 18px;
+}
+
+.mat-mdc-form-field .mdc-notched-outline__leading,
+.mat-mdc-form-field .mdc-notched-outline__notch,
+.mat-mdc-form-field .mdc-notched-outline__trailing {
+  border-color: var(--control-border) !important;
+}
+
+.mat-mdc-form-field:hover .mdc-notched-outline__leading,
+.mat-mdc-form-field:hover .mdc-notched-outline__notch,
+.mat-mdc-form-field:hover .mdc-notched-outline__trailing {
+  border-color: var(--text-muted) !important;
+}
+
+.mat-mdc-form-field.mat-focused .mdc-notched-outline__leading,
+.mat-mdc-form-field.mat-focused .mdc-notched-outline__notch,
+.mat-mdc-form-field.mat-focused .mdc-notched-outline__trailing {
+  border-color: var(--accent) !important;
+}
+
+.mat-mdc-form-field input.mat-mdc-input-element {
+  color: var(--text-bright);
+  font-family: inherit;
+  font-size: 12px;
+  caret-color: var(--accent);
+}
+
+.mat-mdc-form-field input.mat-mdc-input-element::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+.mat-mdc-select {
+  font-family: inherit;
+  font-size: 12px;
+  color: var(--text-bright);
+}
+
+.mat-mdc-select .mat-mdc-select-value-text {
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.mat-mdc-form-field .mat-mdc-form-field-subscript-wrapper {
+  display: none;
+}
+
+div.mat-mdc-select-panel {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 4px 0;
+  max-height: 360px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+.mat-mdc-select-panel .mat-mdc-option {
+  min-height: 30px;
+  padding: 0 10px;
+}
+
+.mat-mdc-select-panel .mat-mdc-option .mdc-list-item__primary-text {
+  white-space: nowrap;
+  width: 100%;
+}
+
+.mat-mdc-select-panel .mat-pseudo-checkbox-minimal {
+  margin-left: 10px;
+}
+
+.area-select-panel .area-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+}
+
+.area-select-panel .area-option-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.area-select-panel .area-option-count {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.job-details-dialog .mat-mdc-dialog-surface {
+  background: transparent;
+  box-shadow: none;
+  border-radius: 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.cdk-overlay-backdrop.job-details-backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.field-clear-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.field-clear-btn:hover {
+  color: var(--text-bright);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tsbr-tooltip .mdc-tooltip__surface {
+  background-color: #1c2128 !important;
+  color: var(--text-bright) !important;
+  border: 1px solid var(--control-border);
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.45;
+  padding: 6px 10px;
+  max-width: 280px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -29,11 +29,6 @@ jobs:
             requirements.txt
             pyproject.toml
 
-      - name: Configurar Node.js 22
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
       - name: Instalar dependencias de desenvolvimento
         run: |
           python -m pip install --upgrade pip
@@ -44,3 +39,41 @@ jobs:
 
       - name: Executar suite de testes
         run: pytest -n auto -v
+
+  site:
+    name: Site Angular (lint, testes e build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: site
+
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js (.nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: site/.nvmrc
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Validar lint (ESLint)
+        run: npm run lint
+
+      - name: Validar formatação (Prettier)
+        run: npm run format:check
+
+      - name: Executar testes (Vitest)
+        run: npm test -- --watch=false
+
+      - name: Compilar site
+        run: npm run build -- --base-href /tech-skills-br/

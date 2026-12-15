@@ -1,0 +1,161 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+app-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+
+.skills-header {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.bold {
+  font-weight: 700;
+}
+
+.hint {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.search-field {
+  width: 320px;
+  max-width: 100%;
+}
+
+.empty-message {
+  text-align: center;
+  color: var(--text-muted);
+  padding: 20px 12px;
+  font-size: 12px;
+}
+
+.skills-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  background: transparent;
+  table-layout: auto;
+}
+
+.skills-table .mat-mdc-header-row,
+.skills-table .mat-mdc-row {
+  height: auto;
+  background: transparent;
+}
+
+.skills-table .mat-mdc-header-cell {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: var(--text-muted);
+  font-weight: 600;
+  background: var(--card-bg);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  height: auto;
+}
+
+.skills-table .mat-mdc-cell {
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+  padding: 6px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  height: auto;
+}
+
+.skills-table .mat-mdc-row:hover .mat-mdc-cell {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.skills-table .rank-col {
+  width: 1%;
+  padding-right: 6px;
+  white-space: nowrap;
+}
+
+.skills-table .rank-cell {
+  color: var(--text-muted);
+}
+
+.skills-table .technology-col {
+  padding-left: 0;
+}
+
+.skills-table .technology-col strong {
+  color: var(--text-bright);
+}
+
+.skills-table .category-col {
+  width: 22%;
+  text-align: center;
+}
+
+.skills-table .vagas-col {
+  width: 14%;
+  text-align: center;
+}
+
+.skills-table .percent-col {
+  width: 10%;
+  text-align: right;
+}
+
+.skills-table .proportion-col {
+  width: 20%;
+}
+
+.skills-table .center-col {
+  text-align: center;
+}
+
+.skills-table .right-col {
+  text-align: right;
+}
+
+@media (max-width: 768px) {
+  .search-field {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .skills-table {
+    font-size: 11px;
+  }
+
+  .skills-table .mat-mdc-header-cell,
+  .skills-table .mat-mdc-cell {
+    font-size: 11px;
+    padding: 5px 6px;
+  }
+
+  .skills-table th:nth-child(4),
+  .skills-table td:nth-child(4) {
+    width: 52px;
+    padding-left: 4px;
+    padding-right: 4px;
+    white-space: nowrap;
+  }
+
+  .skills-table th:nth-child(5),
+  .skills-table td:nth-child(5) {
+    width: 68px;
+    padding-left: 4px;
+    padding-right: 4px;
+    white-space: nowrap;
+  }
+}

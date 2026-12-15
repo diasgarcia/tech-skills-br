@@ -1,0 +1,92 @@
+<div class="container" [class.is-table-tab]="isTableTab()">
+  <header>
+    <div class="title-row">
+      <div>
+        <h1>tech-skills-br</h1>
+        <p class="subtitle">
+          Mapeamento das habilidades citadas em anúncios de vagas de entrada em tecnologia no Brasil
+        </p>
+      </div>
+    </div>
+
+    <app-tabs-nav [activeTab]="activeTab()" (tabSelected)="setTab($event)" />
+  </header>
+
+  <div
+    id="data-status"
+    class="data-status"
+    role="status"
+    aria-live="polite"
+    [hidden]="!api.loading() && !api.error()"
+  >
+    <span id="data-status-message">{{ statusMessage() }}</span>
+    <button
+      mat-stroked-button
+      class="tsbr-outlined-btn retry-btn"
+      id="data-retry"
+      type="button"
+      [hidden]="!api.error()"
+      (click)="api.load()"
+    >
+      Tentar novamente
+    </button>
+  </div>
+
+  @if (activeTab() === 'resumo') {
+    <app-resumo (areaSelected)="openArea($event)" />
+  }
+
+  @defer (when activeTab() === 'skills'; prefetch on idle) {
+    @if (activeTab() === 'skills') {
+      <app-skills-ranking />
+    }
+  } @placeholder {
+    @if (activeTab() === 'skills') {
+      <div class="tab-placeholder" aria-hidden="true"></div>
+    }
+  }
+
+  @defer (when activeTab() === 'areas'; prefetch on idle) {
+    @if (activeTab() === 'areas') {
+      <app-areas-explorer [initialArea]="selectedArea()" />
+    }
+  } @placeholder {
+    @if (activeTab() === 'areas') {
+      <div class="tab-placeholder" aria-hidden="true"></div>
+    }
+  }
+
+  @defer (when activeTab() === 'vagas'; prefetch on idle) {
+    @if (activeTab() === 'vagas') {
+      <app-vagas-explorer />
+    }
+  } @placeholder {
+    @if (activeTab() === 'vagas') {
+      <div class="tab-placeholder" aria-hidden="true"></div>
+    }
+  }
+
+  @defer (when activeTab() === 'api'; prefetch on idle) {
+    @if (activeTab() === 'api') {
+      <app-api-docs />
+    }
+  } @placeholder {
+    @if (activeTab() === 'api') {
+      <div class="tab-placeholder" aria-hidden="true"></div>
+    }
+  }
+
+  @defer (when activeTab() === 'sobre'; prefetch on idle) {
+    @if (activeTab() === 'sobre') {
+      <app-sobre />
+    }
+  } @placeholder {
+    @if (activeTab() === 'sobre') {
+      <div class="tab-placeholder" aria-hidden="true"></div>
+    }
+  }
+
+  <app-footer />
+</div>
+
+<app-consent-dialog />

@@ -1,0 +1,166 @@
+<app-card>
+  <div class="vagas-header">
+    <div>
+      <div class="card-title bold">Navegador de Vagas Recentes</div>
+      <p class="hint">
+        Consulte anúncios dos últimos 30 dias, modalidade, localidade e links originais.
+      </p>
+    </div>
+    <div class="filters">
+      <mat-form-field appearance="outline" class="search-field" subscriptSizing="dynamic">
+        <button
+          #searchTip="matTooltip"
+          matPrefix
+          type="button"
+          class="search-info-btn"
+          aria-label="Como pesquisar vagas"
+          [matTooltip]="searchHelp"
+          matTooltipClass="tsbr-tooltip"
+          matTooltipPosition="above"
+          (click)="searchTip.toggle()"
+        >
+          i
+        </button>
+        <input
+          matInput
+          type="text"
+          placeholder="Buscar vagas..."
+          aria-label="Buscar vagas"
+          [value]="store.query()"
+          (input)="onQuery($event)"
+        />
+        @if (store.query()) {
+          <button
+            matSuffix
+            type="button"
+            class="field-clear-btn"
+            aria-label="Limpar busca"
+            (click)="clearQuery()"
+          >
+            ×
+          </button>
+        }
+      </mat-form-field>
+      <mat-form-field appearance="outline" class="filter-field" subscriptSizing="dynamic">
+        <mat-select
+          aria-label="Filtrar por modalidade"
+          [value]="store.modalidade()"
+          (selectionChange)="onModalidade($event.value)"
+        >
+          <mat-option value="">Todas modalidades</mat-option>
+          <mat-option value="Presencial">Presencial</mat-option>
+          <mat-option value="Remoto">Remoto</mat-option>
+          <mat-option value="Híbrido">Híbrido</mat-option>
+        </mat-select>
+      </mat-form-field>
+    </div>
+  </div>
+
+  <p class="count-info" id="vagas-count-info" role="status">{{ countInfo() }}</p>
+  <button
+    mat-stroked-button
+    class="tsbr-outlined-btn retry-btn"
+    id="vagas-retry"
+    type="button"
+    [hidden]="!store.error()"
+    (click)="store.load()"
+  >
+    Tentar novamente
+  </button>
+
+  <app-scroll-table (scrolled)="onScroll($event)">
+    <table
+      mat-table
+      [dataSource]="store.visible()"
+      [trackBy]="trackByJob"
+      class="vagas-table"
+      [attr.aria-busy]="store.loading() ? 'true' : 'false'"
+    >
+      <ng-container matColumnDef="titulo">
+        <th mat-header-cell *matHeaderCellDef>Título da Vaga</th>
+        <td mat-cell *matCellDef="let v">
+          <button
+            #trigger
+            class="job-title"
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls="job-details"
+            [attr.aria-expanded]="isActive(v)"
+            (click)="openModal(v, trigger)"
+            (pointerenter)="onTriggerEnter(v, trigger, $event)"
+            (pointerleave)="scheduleClose()"
+          >
+            {{ v.titulo }}
+          </button>
+          <div class="show-mobile job-company">{{ v.empresa }}</div>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="empresa">
+        <th mat-header-cell *matHeaderCellDef class="hide-mobile">Empresa</th>
+        <td mat-cell *matCellDef="let v" class="hide-mobile">{{ v.empresa }}</td>
+      </ng-container>
+
+      <ng-container matColumnDef="area">
+        <th mat-header-cell *matHeaderCellDef class="hide-mobile center-col">Área</th>
+        <td mat-cell *matCellDef="let v" class="hide-mobile center-col">
+          <app-badge>{{ v.area }}</app-badge>
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="local">
+        <th mat-header-cell *matHeaderCellDef>Local / Mod.</th>
+        <td mat-cell *matCellDef="let v" class="job-location-cell">
+          @let loc = locationOf(v);
+          @if (loc.place) {
+            <span class="job-place">{{ loc.place }}</span>
+          }
+          @if (loc.mode) {
+            <em class="job-mode">{{ loc.mode }}</em>
+          }
+          @if (!loc.place && !loc.mode) {
+            -
+          }
+        </td>
+      </ng-container>
+
+      <ng-container matColumnDef="link">
+        <th mat-header-cell *matHeaderCellDef class="job-link-col">Link</th>
+        <td mat-cell *matCellDef="let v" class="job-link-col">
+          @if (urlOf(v); as href) {
+            <a
+              class="job-direct-link"
+              [href]="href"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abrir vaga"
+              aria-label="Abrir vaga na fonte"
+              appAnalyticsLink="job_source"
+              >↗</a
+            >
+          } @else {
+            -
+          }
+        </td>
+      </ng-container>
+
+      <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+      <tr mat-row *matRowDef="let row; columns: displayedColumns"></tr>
+    </table>
+    @if (
+      !store.loading() && !store.error() && store.vagas() !== null && store.visible().length === 0
+    ) {
+      <p class="empty-message">Nenhuma vaga recente encontrada para os filtros aplicados.</p>
+    }
+    <button
+      mat-stroked-button
+      class="tsbr-outlined-btn more-btn"
+      id="vagas-more"
+      type="button"
+      [hidden]="!store.hasMore()"
+      (click)="store.showMore()"
+    >
+      Mostrar mais vagas
+    </button>
+  </app-scroll-table>
+</app-card>

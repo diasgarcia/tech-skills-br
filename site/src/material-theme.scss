@@ -1,0 +1,36 @@
+// Tema Material escuro. As cores do sistema são sobrescritas em `styles.css`
+// pelos tokens do projeto (paleta do site).
+@use '@angular/material' as mat;
+
+$sans-font:
+  'Geist',
+  -apple-system,
+  BlinkMacSystemFont,
+  'Segoe UI',
+  sans-serif;
+
+html {
+  height: 100%;
+  color-scheme: dark;
+  @include mat.theme(
+    (
+      color: (
+        primary: mat.$azure-palette,
+        tertiary: mat.$blue-palette,
+        theme-type: dark,
+      ),
+      typography: (
+        plain-family: $sans-font,
+        brand-family: $sans-font,
+      ),
+      density: -1,
+    )
+  );
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  margin: 0;
+  height: 100%;
+}

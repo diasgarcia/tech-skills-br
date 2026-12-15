@@ -1,0 +1,31 @@
+:host {
+  display: block;
+}
+
+.bold {
+  font-weight: 700;
+}
+
+.section-gap {
+  margin-top: 16px;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+}
+
+@media (min-width: 769px) and (max-height: 820px) {
+  .summary-grid app-card {
+    --card-padding: 10px;
+    --summary-cell-padding: 0 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .summary-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
