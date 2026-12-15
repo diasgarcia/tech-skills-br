@@ -6,8 +6,12 @@ from datetime import date, datetime, UTC
 from pathlib import Path
 
 from storage.database import connect_sqlite, init_db
-from scripts.export_pages_data import export_all_pages_data
+from scripts.export_pages_data import PAGES_API_DIR, export_all_pages_data
 from scripts.import_csv import importar
+
+
+def test_exportacao_padrao_grava_na_pasta_publica_do_site_angular():
+    assert PAGES_API_DIR == Path(__file__).resolve().parents[1] / "site" / "public" / "api"
 
 
 def _add_tech(conn, nome: str, grupo: str) -> int:

@@ -242,6 +242,32 @@ def test_coleta_diaria_separa_coleta_e_enriquecimento_em_runners_distintos():
     )
 
 
+def test_build_pages_compila_site_angular_e_ci_valida_site():
+    action = yaml.safe_load(
+        (ACTIONS_DIR / "build-pages-site" / "action.yml").read_text(encoding="utf-8")
+    )
+    steps = action["runs"]["steps"]
+    setup_node = next(step for step in steps if step.get("uses") == "actions/setup-node@v7")
+    build_step = next(
+        step for step in steps if "npm run build -- --base-href /tech-skills-br/" in step.get("run", "")
+    )
+    pages_step = next(
+        step for step in steps if "python scripts/build_pages.py" in step.get("run", "")
+    )
+
+    assert setup_node["with"]["node-version-file"] == "site/.nvmrc"
+    assert "npm ci" in build_step["run"]
+    assert steps.index(build_step) < steps.index(pages_step)
+
+    ci = yaml.safe_load((WORKFLOW_DIR / "ci.yml").read_text(encoding="utf-8"))
+    site_job = ci["jobs"]["site"]
+    site_runs = "\n".join(step.get("run", "") for step in site_job["steps"])
+    assert site_job["defaults"]["run"]["working-directory"] == "site"
+    assert any(step.get("uses") == "actions/setup-node@v7" for step in site_job["steps"])
+    for command in ("npm ci", "npm run lint", "npm run format:check", "npm test", "npm run build"):
+        assert command in site_runs
+
+
 def test_enriquecimento_manual_expoe_limite_e_delay_opcionais():
     payload = yaml.safe_load((WORKFLOW_DIR / "enrich_manual.yml").read_text(encoding="utf-8"))
     triggers = payload.get("on") or payload.get(True)

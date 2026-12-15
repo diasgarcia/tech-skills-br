@@ -1,15 +1,15 @@
-"""Exporta os dados consolidados do banco SQLite para a pasta `site/api/`.
+"""Exporta os dados consolidados do banco SQLite para a pasta `site/public/api/`.
 
 Gera os endpoints estaticos JSON compactos que alimentam o site e funcionam como API publica:
-  - `site/api/resumo.json`          -> Metadados gerais, KPIs e distribuicoes
-  - `site/api/vagas.json`           -> Lista consolidada de todas as vagas
-  - `site/api/vagas-recentes.json`  -> Anuncios publicados nos ultimos 30 dias
-  - `site/api/areas.json`           -> Ranking das areas tecnicas (com slug e endpoint)
-  - `site/api/tecnologias.json`     -> Ranking de tecnologias citadas nos anuncios
-  - `site/api/fontes/{index,<slug>}.json`       -> Indice e vagas por portal
-  - `site/api/areas/{index,<slug>}.json`        -> Indice e vagas por area tecnica
-  - `site/api/modalidades/{index,<slug>}.json`  -> Indice e vagas por modalidade
-  - `site/api/senioridades/{index,<slug>}.json` -> Indice e vagas por senioridade
+  - `site/public/api/resumo.json`          -> Metadados gerais, KPIs e distribuicoes
+  - `site/public/api/vagas.json`           -> Lista consolidada de todas as vagas
+  - `site/public/api/vagas-recentes.json`  -> Anuncios publicados nos ultimos 30 dias
+  - `site/public/api/areas.json`           -> Ranking das areas tecnicas (com slug e endpoint)
+  - `site/public/api/tecnologias.json`     -> Ranking de tecnologias citadas nos anuncios
+  - `site/public/api/fontes/{index,<slug>}.json`       -> Indice e vagas por portal
+  - `site/public/api/areas/{index,<slug>}.json`        -> Indice e vagas por area tecnica
+  - `site/public/api/modalidades/{index,<slug>}.json`  -> Indice e vagas por modalidade
+  - `site/public/api/senioridades/{index,<slug>}.json` -> Indice e vagas por senioridade
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from storage.database import read_connection
 from scraper.models import normalize_location
 from scraper.text import normalize
 
-PAGES_API_DIR = ROOT_DIR / "site" / "api"
+PAGES_API_DIR = ROOT_DIR / "site" / "public" / "api"
 API_SUBDIRS = ("fontes", "areas", "modalidades", "senioridades")
 _SLUG_SEP_RE = re.compile(r"[^a-z0-9]+")
 
@@ -542,7 +542,7 @@ def export_all_pages_data(
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)-7s %(message)s")
-    parser = argparse.ArgumentParser(description="Exporta a API JSON estática para site/api/.")
+    parser = argparse.ArgumentParser(description="Exporta a API JSON estática para site/public/api/.")
     parser.add_argument("--output-dir", type=Path, default=None, help="Diretório de saída.")
     parser.add_argument("--db", type=Path, default=None, help="Arquivo SQLite existente.")
     args = parser.parse_args()
