@@ -34,6 +34,8 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
+      SNAPSHOT_REPO: ${{ vars.SNAPSHOT_REPO }}
+      SNAPSHOT_REPO_TOKEN: ${{ secrets.SNAPSHOT_REPO_TOKEN }}
       PYTHONPATH: .
 
     outputs:
@@ -57,7 +59,8 @@ jobs:
         id: snapshot
         run: |
           mkdir -p data
-          gh release download latest --pattern 'vagas.db' --dir data --clobber
+          SNAPSHOT_REPO_TARGET="${SNAPSHOT_REPO:-$GITHUB_REPOSITORY}"
+          GH_TOKEN="${SNAPSHOT_REPO_TOKEN:-$GH_TOKEN}" gh release download latest --repo "$SNAPSHOT_REPO_TARGET" --pattern 'vagas.db' --dir data --clobber
           echo "snapshot_id=$(sha256sum data/vagas.db | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           python scripts/export_pages_data.py --db data/vagas.db
 
@@ -91,7 +94,8 @@ jobs:
         uses: ./.github/actions/check-pages-snapshot
         with:
           snapshot_esperado: ${{ needs.build.outputs.snapshot_id }}
-          github_token: ${{ github.token }}
+          github_token: ${{ secrets.SNAPSHOT_REPO_TOKEN || github.token }}
+          snapshot_repo: ${{ vars.SNAPSHOT_REPO }}
       - name: Publicar no GitHub Pages
         id: deployment
         if: steps.snapshot.outputs.atual == 'true'

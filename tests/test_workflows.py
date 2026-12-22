@@ -151,7 +151,8 @@ def test_pages_confere_snapshot_antes_de_publicar(workflow, producer_id, deploy_
     assert checkout["with"]["sparse-checkout"] == ".github/actions"
     assert guard["uses"] == "./.github/actions/check-pages-snapshot"
     assert guard["with"]["snapshot_esperado"] == f"${{{{ needs.{producer_id}.outputs.snapshot_id }}}}"
-    assert '--repo "$GITHUB_REPOSITORY" --pattern snapshot.json' in action_step["run"]
+    assert guard["with"]["snapshot_repo"] == "${{ vars.SNAPSHOT_REPO }}"
+    assert '--repo "$SNAPSHOT_REPO_TARGET" --pattern snapshot.json' in action_step["run"]
     assert "jq -er" in action_step["run"]
     assert "^[0-9a-f]{64}$" in action_step["run"]
     assert publication["if"] == "steps.snapshot.outputs.atual == 'true'"
@@ -274,7 +275,20 @@ def test_enriquecimento_manual_expoe_limite_e_delay_opcionais():
     inputs = triggers["workflow_dispatch"]["inputs"]
     enrich_steps = payload["jobs"]["enrich"]["steps"]
 
-    assert "limite_linkedin" in inputs
-    assert "delay_linkedin" in inputs
+    assert inputs["limite_linkedin"] is not None
     assert inputs["delay_linkedin"]["default"] == "2.0"
     assert any(step.get("uses") == "./.github/actions/commit-data" for step in enrich_steps)
+
+
+def test_workflows_protegem_corpus_bruto_com_repo_privado_e_artefatos_sem_texto():
+    daily = (WORKFLOW_DIR / "daily_scraper.yml").read_text(encoding="utf-8")
+    enrich = (WORKFLOW_DIR / "enrich_manual.yml").read_text(encoding="utf-8")
+    pages = (WORKFLOW_DIR / "deploy_pages.yml").read_text(encoding="utf-8")
+    datasets = (WORKFLOW_DIR / "publish_datasets.yml").read_text(encoding="utf-8")
+
+    for content in (daily, enrich, pages, datasets):
+        assert "SNAPSHOT_REPO: ${{ vars.SNAPSHOT_REPO }}" in content
+        assert "SNAPSHOT_REPO_TOKEN: ${{ secrets.SNAPSHOT_REPO_TOKEN }}" in content
+    assert "coleta-bruta.tar.gz.enc" in daily
+    assert "seed/vagas.csv" not in daily
+    assert "path: data/\n" not in enrich

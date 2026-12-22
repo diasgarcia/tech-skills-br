@@ -30,6 +30,8 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
+      SNAPSHOT_REPO: ${{ vars.SNAPSHOT_REPO }}
+      SNAPSHOT_REPO_TOKEN: ${{ secrets.SNAPSHOT_REPO_TOKEN }}
       PYTHONPATH: .
 
     outputs:
@@ -105,12 +107,12 @@ jobs:
             --commit-outcome "${{ steps.commit_data.outcome }}" \
             --pages-outcome "${{ steps.build_pages.outcome }}"
 
-      - name: Preservar dados para recuperacao em caso de falha
+      - name: Preservar diagnosticos para recuperacao em caso de falha
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: recuperacao-enriquecimento-${{ github.run_id }}
-          path: data/
+          path: data/*.json
           retention-days: 7
           if-no-files-found: warn
 
@@ -140,7 +142,8 @@ jobs:
         uses: ./.github/actions/check-pages-snapshot
         with:
           snapshot_esperado: ${{ needs.enrich.outputs.snapshot_id }}
-          github_token: ${{ github.token }}
+          github_token: ${{ secrets.SNAPSHOT_REPO_TOKEN || github.token }}
+          snapshot_repo: ${{ vars.SNAPSHOT_REPO }}
       - name: Publicar no GitHub Pages
         id: deployment
         if: steps.snapshot.outputs.atual == 'true'

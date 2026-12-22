@@ -36,6 +36,8 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
+      SNAPSHOT_REPO: ${{ vars.SNAPSHOT_REPO }}
+      SNAPSHOT_REPO_TOKEN: ${{ secrets.SNAPSHOT_REPO_TOKEN }}
       PYTHONPATH: .
 
     outputs:
@@ -84,23 +86,31 @@ jobs:
         if: always()
         run: python scripts/workflow_summary.py collect --metrics output/collection_metrics.json
 
+      - name: Criptografar CSVs da coleta antes do envio de artefato
+        run: |
+          if [ -z "${SNAPSHOT_REPO_TOKEN:-}" ]; then
+            echo "::error::Configure o secret SNAPSHOT_REPO_TOKEN para proteger os CSVs brutos entre jobs."
+            exit 1
+          fi
+          tar -czf - output/vagas_*.csv | openssl enc -aes-256-cbc -pbkdf2 -salt \
+            -out output/coleta-bruta.tar.gz.enc -pass env:SNAPSHOT_REPO_TOKEN
+
       - name: Enviar artefato da coleta para consolidacao
         uses: actions/upload-artifact@v7
         with:
           name: coleta-rodada-${{ github.run_id }}
           path: |
-            output/vagas_*.csv
+            output/coleta-bruta.tar.gz.enc
             output/collection_metrics.json
           retention-days: 1
           if-no-files-found: error
 
-      - name: Preservar dados brutos em caso de falha
+      - name: Preservar metricas da coleta em caso de falha
         if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: recuperacao-coleta-bruta-${{ github.run_id }}
           path: |
-            output/*.csv
             output/collection_metrics.json
           retention-days: 7
           if-no-files-found: warn
@@ -121,6 +131,8 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
+      SNAPSHOT_REPO: ${{ vars.SNAPSHOT_REPO }}
+      SNAPSHOT_REPO_TOKEN: ${{ secrets.SNAPSHOT_REPO_TOKEN }}
       PYTHONPATH: .
       DATA_HOJE: ${{ needs.collect.outputs.data_hoje }}
       DIA_RESUMO: ${{ needs.collect.outputs.dia_resumo }}
@@ -144,6 +156,16 @@ jobs:
         with:
           name: coleta-rodada-${{ github.run_id }}
           path: output
+
+      - name: Descriptografar CSVs da coleta
+        run: |
+          if [ -z "${SNAPSHOT_REPO_TOKEN:-}" ]; then
+            echo "::error::Configure o secret SNAPSHOT_REPO_TOKEN para descriptografar os CSVs da coleta."
+            exit 1
+          fi
+          openssl enc -d -aes-256-cbc -pbkdf2 -in output/coleta-bruta.tar.gz.enc \
+            -pass env:SNAPSHOT_REPO_TOKEN | tar -xzf -
+          rm -f output/coleta-bruta.tar.gz.enc
 
       - name: Definir modo e rodada da execucao
         id: run_mode
@@ -320,16 +342,14 @@ jobs:
             --commit-outcome "${{ steps.commit_data.outcome }}" \
             --pages-outcome "${{ steps.build_pages.outcome }}"
 
-      - name: Preservar dados para recuperacao em caso de falha
+      - name: Preservar diagnosticos para recuperacao em caso de falha
         if: failure() || steps.health.outputs.has_source_errors == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: recuperacao-coleta-${{ github.run_id }}
           path: |
-            data/
-            output/*.csv
+            data/*.json
             output/collection_metrics.json
-            seed/vagas.csv
           retention-days: 7
           if-no-files-found: warn
 
@@ -359,7 +379,8 @@ jobs:
         uses: ./.github/actions/check-pages-snapshot
         with:
           snapshot_esperado: ${{ needs.scrape-and-update.outputs.snapshot_id }}
-          github_token: ${{ github.token }}
+          github_token: ${{ secrets.SNAPSHOT_REPO_TOKEN || github.token }}
+          snapshot_repo: ${{ vars.SNAPSHOT_REPO }}
       - name: Publicar no GitHub Pages
         id: deployment
         if: steps.snapshot.outputs.atual == 'true'

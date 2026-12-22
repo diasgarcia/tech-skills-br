@@ -27,6 +27,8 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
+      SNAPSHOT_REPO: ${{ vars.SNAPSHOT_REPO }}
+      SNAPSHOT_REPO_TOKEN: ${{ secrets.SNAPSHOT_REPO_TOKEN }}
       PYTHONPATH: .
 
     steps:
