@@ -22,6 +22,6 @@ O cálculo usa os 339 rótulos do catálogo da release. Cada par de vaga e habil
 
 - As listas por vaga, a origem das anotações, o catálogo, a identificação das regras e os metadados do sorteio estão nos [dados da medição](habilidades.json). O arquivo também registra as 1.078 marcações da referência que estão fora do catálogo.
 - Cada ficha identifica uma vaga pela fonte e pelo ID no portal. [Lista das 370 vagas](amostra.csv)
-- Os títulos e as descrições estão em `vagas.title` e `vagas.description`. Consulte a tabela pelo par `source` e `external_id`. [SQLite da release](https://github.com/diasgarcia/tech-skills-br/releases/download/v2026.10.27/vagas.db)
+- Os títulos e as descrições originais da release `v2026.10.27` ficam preservados em `vagas.title` e `vagas.description` no SQLite do corpus bruto sob acesso controlado (disponibilizado para auditoria acadêmica mediante solicitação). Consulte a tabela pelo par `source` e `external_id`.
 
 Para refazer a conta, restrinja as duas listas de cada ficha ao catálogo. Some as interseções e as diferenças das listas para obter VP, FP e FN.
