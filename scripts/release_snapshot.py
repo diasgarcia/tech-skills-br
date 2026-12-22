@@ -34,14 +34,32 @@ DEFAULT_STATE = PROJECT_ROOT / "data" / "snapshot-base.json"
 
 
 class GitHubRelease:
-    def __init__(self, tag: str = "latest"):
+    def __init__(
+        self,
+        tag: str = "latest",
+        repo: str | None = None,
+        token: str | None = None,
+    ):
         self.tag = tag
+        resolved_repo = repo if repo is not None else os.getenv("SNAPSHOT_REPO", "")
+        resolved_token = token if token is not None else os.getenv("SNAPSHOT_REPO_TOKEN", "")
+        self.repo = resolved_repo.strip() or None
+        self.token = resolved_token.strip() or None
 
     def _run(self, *args: str) -> str:
-        result = subprocess.run(
-            ["gh", "release", *args], check=True, capture_output=True,
-            text=True, encoding="utf-8", timeout=180,
-        )
+        command = ["gh", "release", *args]
+        if self.repo:
+            command.extend(["--repo", self.repo])
+        kwargs: dict[str, object] = {
+            "check": True,
+            "capture_output": True,
+            "text": True,
+            "encoding": "utf-8",
+            "timeout": 180,
+        }
+        if self.token:
+            kwargs["env"] = {**os.environ, "GH_TOKEN": self.token}
+        result = subprocess.run(command, **kwargs)
         return result.stdout
 
     def download(self, directory: Path, *, allow_legacy: bool = False) -> str:
@@ -200,12 +218,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("operation", choices=("download", "publish"))
     parser.add_argument("--db", help="Arquivo SQLite local; respeita a configuracao do projeto.")
     parser.add_argument("--state", type=Path, default=DEFAULT_STATE)
+    parser.add_argument("--repo", help="Repositorio dono da release (padrao: SNAPSHOT_REPO ou repo atual).")
     parser.add_argument("--allow-legacy", action="store_true")
     args = parser.parse_args(argv)
     path = resolve_sqlite_path(args.db)
     if path == ":memory:":
         parser.error("Snapshots requerem um arquivo SQLite.")
-    client = GitHubRelease()
+    client = GitHubRelease(repo=args.repo)
     if args.operation == "download":
         download_snapshot(client, path, args.state, allow_legacy=args.allow_legacy)
     else:

@@ -8,6 +8,10 @@ inputs:
   github_token:
     description: Token com leitura da release latest
     required: true
+  snapshot_repo:
+    description: Repositorio dono da release latest (padrao GITHUB_REPOSITORY)
+    required: false
+    default: ''
 
 outputs:
   atual:
@@ -23,12 +27,14 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github_token }}
         SNAPSHOT_ESPERADO: ${{ inputs.snapshot_esperado }}
+        SNAPSHOT_REPO: ${{ inputs.snapshot_repo }}
       run: |
         if [[ ! "$SNAPSHOT_ESPERADO" =~ ^[0-9a-f]{64}$ ]]; then
           echo "::error::O artefato nao informou um snapshot valido."
           exit 1
         fi
-        gh release download latest --repo "$GITHUB_REPOSITORY" --pattern snapshot.json --dir "$RUNNER_TEMP/pages-snapshot"
+        SNAPSHOT_REPO_TARGET="${SNAPSHOT_REPO:-$GITHUB_REPOSITORY}"
+        gh release download latest --repo "$SNAPSHOT_REPO_TARGET" --pattern snapshot.json --dir "$RUNNER_TEMP/pages-snapshot"
         SNAPSHOT_ATUAL=$(jq -er '.snapshot_id | select(type == "string" and test("^[0-9a-f]{64}$"))' "$RUNNER_TEMP/pages-snapshot/snapshot.json")
         if [ "$SNAPSHOT_ESPERADO" = "$SNAPSHOT_ATUAL" ]; then
           echo "atual=true" >> "$GITHUB_OUTPUT"

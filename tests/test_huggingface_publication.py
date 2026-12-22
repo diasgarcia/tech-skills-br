@@ -14,6 +14,8 @@ SNAPSHOT = "a" * 64
 
 
 def test_snapshot_atual_baixa_manifesto_da_release_no_repositorio_do_workflow(monkeypatch):
+    monkeypatch.delenv("SNAPSHOT_REPO", raising=False)
+    monkeypatch.delenv("SNAPSHOT_REPO_TOKEN", raising=False)
     monkeypatch.setenv("GITHUB_REPOSITORY", "test/workflow")
 
     def download(command, **kwargs):
@@ -27,6 +29,27 @@ def test_snapshot_atual_baixa_manifesto_da_release_no_repositorio_do_workflow(mo
 
     assert hf.snapshot_atual(SNAPSHOT)
     assert not hf.snapshot_atual("b" * 64)
+
+
+def test_snapshot_atual_prioriza_repositorio_e_token_de_snapshots_privados(monkeypatch):
+    monkeypatch.setenv("GITHUB_REPOSITORY", "test/publico")
+    monkeypatch.setenv("SNAPSHOT_REPO", "test/privado")
+    monkeypatch.setenv("SNAPSHOT_REPO_TOKEN", "pat-privado")
+    calls = []
+
+    def download(command, **kwargs):
+        calls.append((command, kwargs))
+        (Path(command[-1]) / "snapshot.json").write_text(
+            json.dumps({"snapshot_id": SNAPSHOT}), encoding="utf-8",
+        )
+
+    monkeypatch.setattr(hf.subprocess, "run", download)
+
+    atual = hf.snapshot_atual(SNAPSHOT)
+
+    assert atual is True
+    assert calls[0][0][:6] == ["gh", "release", "download", "latest", "--repo", "test/privado"]
+    assert calls[0][1]["env"]["GH_TOKEN"] == "pat-privado"
 
 
 def test_publicacao_preserva_um_commit_na_main_e_o_parquet_da_tag(tmp_path, monkeypatch):

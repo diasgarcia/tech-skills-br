@@ -57,14 +57,26 @@ logger = logging.getLogger(__name__)
 
 def snapshot_atual(snapshot_id: str) -> bool:
     validate_sha256(snapshot_id)
+    repo = (
+        os.getenv("SNAPSHOT_REPO", "").strip()
+        or os.getenv("GITHUB_REPOSITORY", "diasgarcia/tech-skills-br")
+    )
+    snapshot_token = os.getenv("SNAPSHOT_REPO_TOKEN", "").strip()
+    run_kwargs: dict[str, object] = {
+        "cwd": PROJECT_ROOT,
+        "check": True,
+        "timeout": 60,
+    }
+    if snapshot_token:
+        run_kwargs["env"] = {**os.environ, "GH_TOKEN": snapshot_token}
     with TemporaryDirectory(prefix="tech-skills-hf-manifest-") as directory:
         subprocess.run(
             [
                 "gh", "release", "download", "latest", "--repo",
-                os.getenv("GITHUB_REPOSITORY", "diasgarcia/tech-skills-br"),
+                repo,
                 "--pattern", MANIFEST_NAME, "--dir", directory,
             ],
-            cwd=PROJECT_ROOT, check=True, timeout=60,
+            **run_kwargs,
         )
         atual = json.loads((Path(directory) / MANIFEST_NAME).read_text(encoding="utf-8"))["snapshot_id"]
     validate_sha256(atual)

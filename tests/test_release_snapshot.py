@@ -311,6 +311,8 @@ def test_manifesto_recusa_relacao_orfa(tmp_path):
 
 
 def test_publicador_gh_tem_timeout(monkeypatch, tmp_path):
+    monkeypatch.delenv("SNAPSHOT_REPO", raising=False)
+    monkeypatch.delenv("SNAPSHOT_REPO_TOKEN", raising=False)
     calls = []
     def fake_run(args, **kwargs):
         calls.append((args, kwargs))
@@ -323,3 +325,23 @@ def test_publicador_gh_tem_timeout(monkeypatch, tmp_path):
     assert calls[0][0] == ["gh", "release", "view", "latest"]
     assert calls[0][1]["timeout"] == 180
     assert calls[0][1]["check"] is True
+
+
+def test_publicador_gh_usa_repositorio_e_token_privados_quando_configurados(monkeypatch):
+    monkeypatch.setenv("SNAPSHOT_REPO", "diasgarcia/tech-skills-br-data")
+    monkeypatch.setenv("SNAPSHOT_REPO_TOKEN", "pat-privado")
+    calls = []
+
+    def fake_run(args, **kwargs):
+        calls.append((args, kwargs))
+        return type("Result", (), {"stdout": "ok"})()
+
+    monkeypatch.setattr(release_snapshot.subprocess, "run", fake_run)
+
+    result = release_snapshot.GitHubRelease()._run("view", "latest")
+
+    assert result == "ok"
+    assert calls[0][0] == [
+        "gh", "release", "view", "latest", "--repo", "diasgarcia/tech-skills-br-data",
+    ]
+    assert calls[0][1]["env"]["GH_TOKEN"] == "pat-privado"
