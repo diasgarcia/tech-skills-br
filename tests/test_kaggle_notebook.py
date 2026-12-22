@@ -89,15 +89,15 @@ def test_celulas_executam_com_parquet_categorico_nulos_e_caminhos_kaggle(tmp_pat
     data_path = input_dir / relative_path
     data_path.parent.mkdir(parents=True)
     columns = ["source", "external_id", "title", "company", "skills", "area", "seniority",
-               "workplace_type", "location", "regiao", "polo", "published_date", "description",
+               "workplace_type", "location", "regiao", "polo", "published_date",
                "url", "search_term", "enrich_encerrada"]
     frame = pd.DataFrame([
         ["gupy", "01", "Dev", "A", "Python; SQL", "Backend", "Júnior", "Remoto", None,
-         None, None, "2026-09-01", None, "https://example.test/1", None, False],
+         None, None, "2026-09-01", "https://example.test/1", None, False],
         ["linkedin", "01", "Dev", "B", "Python", None, None, None, None,
-         None, None, None, None, "https://example.test/2", None, True],
+         None, None, None, "https://example.test/2", None, True],
         ["gupy", "02", "Dev", None, None, "Frontend", None, None, None,
-         None, None, "2026-09-02", None, "https://example.test/3", None, False],
+         None, None, "2026-09-02", "https://example.test/3", None, False],
     ], columns=columns)
     _aplicar_tipos_vagas(frame).to_parquet(data_path, index=False)
     rendered = []

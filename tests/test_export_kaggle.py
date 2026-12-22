@@ -87,6 +87,8 @@ def test_exporta_apenas_a_tabela_de_vagas(tmp_path):
     assert vagas.loc[vagas["external_id"] == "abc-1", "skills"].item() == "Docker; Python"
     assert pd.isna(vagas.loc[vagas["external_id"] == "002", "skills"].item())
     assert "id" not in vagas.columns
+    assert "description" not in vagas.columns
+    assert len(vagas.columns) == 15
 
 
 def test_exporta_tipos_semanticos_no_parquet(tmp_path):

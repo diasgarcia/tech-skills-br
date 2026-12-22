@@ -81,7 +81,7 @@ def exportar(
                             ORDER BY t.nome COLLATE NOCASE
                       )) AS skills,
                    v.area, v.seniority, v.workplace_type, v.location,
-                   v.regiao, v.polo, v.published_date, v.description, v.url,
+                   v.regiao, v.polo, v.published_date, v.url,
                    v.search_term, v.enrich_encerrada
               FROM vagas v
              ORDER BY v.id
