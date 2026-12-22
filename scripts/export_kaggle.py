@@ -44,9 +44,15 @@ METADATA = {
     "description": (
         "Esta base registra vagas de entrada em tecnologia no Brasil. Ela "
         "cobre os niveis junior, estagio, trainee e aprendiz. A coleta usa "
-        "dez portais publicos brasileiros. Cada registro tem titulo, "
-        "empresa, local, modalidade, senioridade, area e tecnologias. A base "
-        "e atualizada tres vezes por dia.\n\n"
+        "dez portais publicos brasileiros. Cada registro tem 15 colunas "
+        "derivadas (titulo, empresa, local, modalidade, senioridade, area, "
+        "link de origem e tecnologias extraidas), sem o texto bruto das "
+        "descricoes. A base e atualizada tres vezes por dia.\n\n"
+        "O corpus bruto completo com as descricoes originais (SQLite) e "
+        "mantido sob acesso controlado e pode ser disponibilizado para fins "
+        "de pesquisa e auditoria academica mediante solicitacao e assinatura "
+        "de termo de confidencialidade e uso de dados (NDA): "
+        "272207@unifio.edu.br.\n\n"
         "Codigo e metodologia: https://github.com/diasgarcia/tech-skills-br  \n\n"
         "Dashboard: https://diasgarcia.github.io/tech-skills-br/"
     ),
