@@ -69,7 +69,7 @@ git pull --ff-only origin main
 python scripts/release_snapshot.py download --allow-legacy
 ```
 
-O script usa o GitHub CLI (`gh`), que deve estar autenticado. Ele valida o snapshot e registra seu hash de origem em `data/snapshot-base.json`. Use `--allow-legacy` apenas durante a transição de releases antigas sem manifesto. Se houver manifesto, ele é obrigatório e validado mesmo com essa opção.
+O script usa o GitHub CLI (`gh`), que deve estar autenticado com acesso ao repositório privado de snapshots configurado em `SNAPSHOT_REPO` (ou `--repo` / `SNAPSHOT_REPO_TOKEN`). Ele valida o snapshot e registra seu hash de origem em `data/snapshot-base.json`. Use `--allow-legacy` apenas durante a transição de releases antigas sem manifesto. Se houver manifesto, ele é obrigatório e validado mesmo com essa opção. Para usuários externos sem acesso ao repositório privado, o dataset derivado (15 colunas, sem `description`) fica disponível no Kaggle e no Hugging Face; o corpus bruto completo é disponibilizado para fins acadêmicos mediante solicitação e assinatura de NDA (`272207@unifio.edu.br`).
 
 Quantidade de vagas e maior ID ajudam a conferir a base, mas não provam que ela está atualizada. Uma correção de descrição ou skill pode manter ambos iguais.
 
@@ -196,7 +196,7 @@ da imagem não exige nova coleta. O procedimento está na
 
 ### Recuperar uma publicação
 
-Se o upload da release falhar, preserve `data/snapshots/<hash>/`. Nos Actions, os arquivos disponíveis são guardados no artefato de recuperação por sete dias. Uma publicação confirmada remove somente sua cópia temporária de recuperação.
+Se o upload da release falhar, preserve `data/snapshots/<hash>/`. Nos Actions, apenas os arquivos JSON de diagnóstico (`data/*.json` e `output/collection_metrics.json`) são guardados no artefato de recuperação por sete dias, evitando expor o corpus bruto em artefatos públicos. Uma publicação confirmada remove somente sua cópia temporária de recuperação.
 
 O artefato também guarda `output/collection_metrics.json`. Use as métricas da
 rodada ao recuperar seu CSV. Não registre uma rodada parcial como coleta completa.
