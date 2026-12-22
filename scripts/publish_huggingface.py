@@ -102,6 +102,7 @@ def publicar(
     snapshot_id: str | None = None,
     tag: str | None = None,
     card: Path | None = None,
+    replace_tag: bool = False,
 ) -> None:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*", repo_id):
         raise ValueError("Use o identificador HF_REPO_ID no formato usuario/dataset.")
@@ -147,9 +148,18 @@ def publicar(
         remote = git("ls-remote", "--refs", "origin", ref)
         previous = remote.split()[0] if remote else ""
         if tag and previous:
-            confirmar_arquivo(url, tag, expected)
-            logger.info("Tag %s ja contem o mesmo Parquet, SHA-256 %s.", tag, expected)
-            return
+            if not replace_tag:
+                confirmar_arquivo(url, tag, expected)
+                logger.info("Tag %s ja contem o mesmo Parquet, SHA-256 %s.", tag, expected)
+                return
+            try:
+                confirmar_arquivo(url, tag, expected)
+                logger.info("Tag %s ja contem o mesmo Parquet, SHA-256 %s.", tag, expected)
+                return
+            except Exception:
+                logger.warning("Substituindo tag %s no Hugging Face pelo novo Parquet validado.", tag)
+                git("push", "origin", f":{ref}")
+                previous = ""
         if previous:
             git("fetch", "--no-tags", "origin", ref)
             git("checkout", "--detach", "FETCH_HEAD")
@@ -197,5 +207,13 @@ if __name__ == "__main__":
     revision = parser.add_mutually_exclusive_group(required=True)
     revision.add_argument("--snapshot-id")
     revision.add_argument("--tag")
+    parser.add_argument("--replace-tag", action="store_true")
     args = parser.parse_args()
-    publicar(args.repo, args.parquet, snapshot_id=args.snapshot_id, tag=args.tag, card=args.card)
+    publicar(
+        args.repo,
+        args.parquet,
+        snapshot_id=args.snapshot_id,
+        tag=args.tag,
+        card=args.card,
+        replace_tag=args.replace_tag,
+    )

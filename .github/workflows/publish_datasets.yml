@@ -81,32 +81,29 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
           HF_REPO_ID: ${{ vars.HF_REPO_ID }}
-          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
-          python -m pip install -e '.[publish]'
+          mkdir -p "$RUNNER_TEMP/release-2026-10-27"
+          gh release download v2026.10.27 --repo "$GITHUB_REPOSITORY" \
+            --pattern vagas.parquet --dir "$RUNNER_TEMP/release-2026-10-27" --clobber
           python - <<'PY'
           from pathlib import Path
           import os
-          import kagglehub
           from storage.snapshots import sha256
           from scripts.publish_huggingface import DATASET_CARD
 
           archive = Path(os.environ["RUNNER_TEMP"]) / "release-2026-10-27"
-          archive.mkdir()
-          parquet = Path(kagglehub.dataset_download(
-              "rafaeldiasgarcia/tech-skills-br/versions/191", path="vagas.parquet", output_dir=archive,
-          ))
+          parquet = archive / "vagas.parquet"
           digest = sha256(parquet)
-          if digest != "0a1ab444d24649ccb73e7aae482174edee85f43727a7531fedb8095c1c830b6c":
-              raise SystemExit("O Parquet da versão 191 difere do arquivo validado.")
+          if digest != "ea4128ed1b4eef56003b49609eef4d5e1ddcb215b27c44b3b1497f4c87187fb0":
+              raise SystemExit(f"O Parquet da release v2026.10.27 difere do arquivo derivado validado: {digest}")
           card = DATASET_CARD + (
               "\n## Snapshot v2026.10.27\n\n"
-              "Este snapshot contém 10.099 vagas publicadas entre 01/01/2026 e 27/10/2026.\n\n"
+              "Este snapshot contém 10.099 vagas publicadas entre 01/01/2026 e 27/10/2026 "
+              "(15 colunas derivadas, sem o texto bruto `description`).\n\n"
               "- [Release no GitHub](https://github.com/diasgarcia/tech-skills-br/releases/tag/v2026.10.27)\n"
-              "- [Origem no Kaggle, versão 191](https://www.kaggle.com/datasets/rafaeldiasgarcia/tech-skills-br/versions/191)\n"
               f"- SHA-256 do Parquet: `{digest}`\n"
           )
           (archive / "README.md").write_text(card, encoding="utf-8")
           PY
           python scripts/publish_huggingface.py "$RUNNER_TEMP/release-2026-10-27/vagas.parquet" \
-            --tag v2026.10.27 --card "$RUNNER_TEMP/release-2026-10-27/README.md"
+            --tag v2026.10.27 --replace-tag --card "$RUNNER_TEMP/release-2026-10-27/README.md"
