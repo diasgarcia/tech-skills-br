@@ -3,7 +3,13 @@
 import os
 from pathlib import Path
 
-from scraper.config import DELAYS_PADRAO, Settings, _load_dotenv, load_source_term_exclusions
+from scraper.config import (
+    DELAYS_PADRAO,
+    Settings,
+    _load_dotenv,
+    load_gupy_queries,
+    load_source_term_exclusions,
+)
 
 
 def test_settings_defaults_do_projeto():
@@ -58,6 +64,17 @@ def test_termo_plural_continua_global_mas_so_e_excluido_no_linkedin():
     assert "analista de integracao junior" in settings.search_terms
     assert linkedin_exclusions == {"analista de integracoes junior"}
     assert gupy_exclusions == set()
+
+
+def test_load_gupy_queries_carrega_consultas_amplas_de_ti():
+    consultas = load_gupy_queries()
+
+    assert len(consultas) >= 30
+    assert "ti" in consultas
+    assert "desenvolvedor" in consultas
+    assert "programador" not in consultas
+    assert "programador junior" in consultas
+    assert len(consultas) == len(set(consultas))
 
 
 def test_load_dotenv_sem_arquivo_devolve_nada():

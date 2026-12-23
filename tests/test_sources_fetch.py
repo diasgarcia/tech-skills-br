@@ -3,11 +3,11 @@
 import pytest
 from unittest.mock import MagicMock
 
-from scraper.config import Settings
+from scraper.config import Settings, load_gupy_queries, load_search_terms
 from scraper.models import Job
 from scraper.http_client import PoliteSession
 from scraper.sources.base import JobSource
-from scraper.sources.gupy import API_URL, GupySource
+from scraper.sources.gupy import API_URL, MAX_OFFSET, GupySource
 from scraper.sources.infojobs import InfoJobsSource
 from scraper.sources.linkedin import LinkedInSource
 from scraper.sources.trampos import TramposSource
@@ -124,6 +124,83 @@ def test_gupy_preserva_paginas_validas_antes_da_falha():
     assert [job.external_id for job in jobs] == ["11617525"]
     assert source.stats.raw_jobs == 1
     assert source.stats.errors
+
+
+def test_gupy_usa_consultas_amplas_na_rodada_padrao(monkeypatch):
+    source = GupySource(session=FakeSession([]), settings=_settings())
+    fetched = []
+
+    def fake_fetch_term(term):
+        fetched.append(term)
+        return []
+
+    monkeypatch.setattr(source, "fetch_term", fake_fetch_term)
+
+    source.fetch(load_search_terms())
+
+    assert fetched == load_gupy_queries()
+    assert source.stats.collection_profile == "tech-broad-v1"
+
+
+def test_gupy_respeita_termos_customizados(monkeypatch):
+    source = GupySource(session=FakeSession([]), settings=_settings())
+    fetched = []
+
+    def fake_fetch_term(term):
+        fetched.append(term)
+        return []
+
+    monkeypatch.setattr(source, "fetch_term", fake_fetch_term)
+
+    source.fetch(["desenvolvedor junior", "qa junior"])
+
+    assert fetched == ["desenvolvedor junior", "qa junior"]
+
+
+def test_gupy_para_antes_do_limite_de_offset():
+    session = FakeSession([{"data": [GUPY_JOB]}])
+    settings = _settings(page_size=100, start_page=(MAX_OFFSET // 100) + 1, max_pages_per_term=200)
+    source = GupySource(session=session, settings=settings)
+
+    jobs = source.fetch_term("ti")
+
+    assert jobs == []
+    assert session.request_count == 0
+    assert source.stats.errors == []
+
+
+def test_gupy_para_quando_pagina_inteira_e_anterior_ao_corte():
+    antiga = dict(GUPY_JOB, id=200, publishedDate="2025-12-31T10:00:00.000Z")
+    session = FakeSession(
+        [
+            {"data": [antiga]},
+            {"data": [GUPY_JOB]},
+        ]
+    )
+    source = GupySource(session=session, settings=_settings(page_size=1))
+
+    jobs = source.fetch_term("ti")
+
+    assert jobs == []
+    assert session.request_count == 1
+
+
+def test_gupy_continua_paginando_apos_pagina_so_com_vagas_estrangeiras():
+    latam = dict(GUPY_JOB, id=300, city="Bogotá", state="", country="")
+    brasil = dict(GUPY_JOB, id=301, city="São Paulo", state="São Paulo", country="")
+    session = FakeSession(
+        [
+            {"data": [latam]},
+            {"data": [brasil]},
+            {"data": []},
+        ]
+    )
+    source = GupySource(session=session, settings=_settings(page_size=1))
+
+    jobs = source.fetch_term("help desk")
+
+    assert [job.external_id for job in jobs] == ["301"]
+    assert session.request_count == 3
 
 
 def test_linkedin_pagina_deduplica_e_para_em_repeticao():

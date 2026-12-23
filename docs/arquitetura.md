@@ -33,8 +33,14 @@ LinkedIn consulta janela dinâmica (`f_TPR`) com ordenação pelas mais recentes
 Sua lista `linkedin.termos_excluidos` omite `analista de integracoes junior`, mantendo `analista de integracao junior`, e `linkedin.grupos_or` combina sinônimos e nichos de menor volume em consultas booleanas `OR` (preservando os sinais de `validacao_de_termos` pela união dos membros). A lista global das outras fontes não muda.
 No workflow `daily_scraper.yml`, a coleta (`collect`) roda em um runner próprio e entrega os CSVs e métricas por artefato ao job `scrape-and-update`, que executa consolidação e enriquecimento do LinkedIn (`--limit 40 --delay 2.0`) em outro runner/IP.
 InfoJobs usa os últimos três dias. Abler e Recrutei usam a recência do sitemap
-no modo diário. Essas janelas, os termos e os tetos de paginação limitam a
-cobertura; não garantem observar todos os anúncios.
+no modo diário. Na rodada padrão, a Gupy substitui as frases longas com
+senioridade pelas consultas amplas de TI declaradas em `gupy.consultas`
+(`coletores.yml`, perfil `tech-broad-v1`), deixando o recorte de nível de entrada
+para o filtro de senioridade do pipeline; o coletor limita a paginação à janela
+pública de 10.000 itens (`offset < 10.000`), interrompe ao atingir apenas
+anúncios anteriores a `2026-01-01` e descarta vagas de fora do Brasil. Essas
+janelas, os termos e os tetos de paginação limitam a cobertura; não garantem
+observar todos os anúncios.
 
 Cada fonte usa uma sessão HTTP própria em thread independente. Nas demais fontes,
 ao receber HTTP 429 na coleta, apenas a fonte afetada faz até duas pausas de cooldown

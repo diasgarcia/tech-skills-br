@@ -113,6 +113,42 @@ def test_gupy_usa_country_quando_nao_ha_cidade():
     assert job.location == "Brasil"
 
 
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"city": "Bogotá, D.c.", "state": "", "country": ""},
+        {"city": "Lima", "state": "", "country": ""},
+        {"city": "Santiago", "state": "Región Metropolitana", "country": ""},
+        {"city": "Bogotá", "state": "", "country": "Colombia"},
+    ],
+)
+def test_gupy_descarta_vaga_fora_do_brasil(overrides):
+    raw = dict(GUPY_JOB, **overrides)
+    source = _source(GupySource)
+
+    job = source._parse(raw, "ti")
+
+    assert job is None
+
+
+@pytest.mark.parametrize(
+    "overrides,expected_location",
+    [
+        ({"city": "", "state": "", "country": "", "workplaceType": "remote"}, ""),
+        ({"city": "Curitiba", "state": "", "country": "Brasil"}, "Curitiba"),
+        ({"city": "São Paulo", "state": "São Paulo", "country": ""}, "São Paulo, SP"),
+    ],
+)
+def test_gupy_aceita_vaga_brasileira_e_remota_sem_estado(overrides, expected_location):
+    raw = dict(GUPY_JOB, **overrides)
+    source = _source(GupySource)
+
+    job = source._parse(raw, "ti")
+
+    assert job is not None
+    assert job.location == expected_location
+
+
 def test_vagas_parse_page():
     source = _source(VagasComSource)
 

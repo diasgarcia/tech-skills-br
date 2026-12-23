@@ -273,3 +273,97 @@ infojobs:
 trampos:
   tipos_de_entrada:
     estagio: Estágio
+
+gupy:
+  # O endpoint publico da Gupy nao possui filtro nativo de area de TI (como
+  # occupationAreas na Solides ou categoria=74 no InfoJobs). Consultas apenas
+  # por senioridade (junior, jr, type=vacancy_type_internship, aprendiz) trazem
+  # alto ruido fora de TI; ja as frases longas com senioridade na query perdem
+  # variacoes de titulo ("Desenvolvedor Java Junior", "QA Automacao Jr/Pl",
+  # "Estagiario de TI", "Tecnico de Suporte I").
+  #
+  # Na rodada padrao, a Gupy usa consultas amplas focadas em TI (sem prender a
+  # senioridade na busca) e o filtro de senioridade do pipeline seleciona o
+  # nivel de entrada. Termos cujo radical gera ruido no stemmer portugues do
+  # portal ("programador" -> "programa", "computacao" -> professor auxiliar,
+  # "banco de dados" -> bancos de talentos gerais, "integracao" -> nomes de
+  # empresas) entram apenas em formas especificas.
+  consultas:
+    # Desenvolvimento e engenharia de software
+    - desenvolvedor
+    - programador junior
+    - programador jr
+    - software
+    - frontend
+    - front-end
+    - backend
+    - back-end
+    - fullstack
+    - full stack
+    - mobile
+    - developer
+    - dev
+    # TI geral, sistemas e aplicacoes
+    - ti
+    - tecnologia da informacao
+    - analista de sistemas
+    - desenvolvimento de sistemas
+    - estagio sistemas
+    - estagiario sistemas
+    - informatica
+    - erp
+    - sustentacao
+    - analista de integracao
+    # Suporte, service desk e infraestrutura
+    - suporte tecnico
+    - suporte ti
+    - analista de suporte
+    - tecnico de suporte
+    - help desk
+    - service desk
+    - infraestrutura ti
+    - analista de infraestrutura
+    - infraestrutura de redes
+    - analista de redes
+    - estagio redes
+    - estagiario redes
+    - noc
+    - telecom
+    # Dados, BI e IA
+    - analista de dados
+    - engenheiro de dados
+    - cientista de dados
+    - estagio dados
+    - estagiario dados
+    - dados junior
+    - dados jr
+    - bi
+    - business intelligence
+    - inteligencia artificial
+    - ia
+    - machine learning
+    - dba
+    # QA, DevOps, Cloud, Seguranca e nichos
+    - qa
+    - qualidade de software
+    - analista de testes
+    - devops
+    - cloud
+    - sre
+    - seguranca da informacao
+    - ciberseguranca
+    - cybersecurity
+    - soc
+    - rpa
+    - mainframe
+    - embarcados
+    - desenvolvedor de jogos
+    # Estagios e trainees amplos de TI
+    - estagio desenvolvimento
+    - estagiario desenvolvimento
+    - estagio tecnologia
+    - estagiario tecnologia
+    - estagio suporte
+    - estagiario suporte
+    - trainee tecnologia
+    - trainee ti

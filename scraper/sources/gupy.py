@@ -10,9 +10,16 @@ publico e nao pede autenticacao.
 
 Detalhes praticos descobertos testando o endpoint ao vivo:
   - `limit` maximo e 100; acima disso a API responde HTTP 400.
-  - `pagination.total` NAO e confiavel: vem limitado ao tamanho da pagina
-    (com limit=100 ele responde total=100 mesmo havendo centenas de vagas).
-    Por isso paginamos ate receber uma pagina vazia, e nao ate bater o `total`.
+  - `offset` maximo e 9.900 (janela de 10.000 itens); `offset >= 10000`
+    responde HTTP 400 (`Failed to fetch jobs`).
+  - `pagination.total` NAO e confiavel com `limit=100`: vem limitado ao tamanho
+    da pagina (`total=100`). Por isso paginamos ate receber pagina vazia,
+    pagina incompleta, repeticao de IDs ou apenas datas anteriores ao corte.
+  - Os resultados vem ordenados por `publishedDate` decrescente.
+  - O portal nao tem filtro nativo de area de TI nem de pais; na rodada padrao
+    o coletor usa as consultas amplas de TI em `coletores.yml` (`gupy.consultas`)
+    e descarta vagas de fora do Brasil (ex.: Latam com `city` preenchida e
+    `state` vazio ou `country` diferente de Brasil).
 """
 
 from __future__ import annotations
@@ -25,6 +32,7 @@ from urllib.parse import urlparse
 
 from bs4 import BeautifulSoup
 
+from ..config import load_gupy_queries, load_search_terms
 from ..enrichment import CHAVE_DETALHES, CHAVE_DIAGNOSTICO
 from ..models import Job, normalize, normalize_workplace, strip_html
 from .base import JobSource
@@ -33,6 +41,20 @@ logger = logging.getLogger(__name__)
 
 API_URL = "https://portal.gupy.io/api/job-search/jobs"
 MAX_LIMIT = 100
+MAX_OFFSET = 10000
+MIN_PUBLISHED_DATE = "2026-01-01"
+
+_ESTADOS_BRASIL = frozenset({
+    "acre", "alagoas", "amapa", "amazonas", "bahia", "ceara",
+    "distrito federal", "espirito santo", "goias", "maranhao",
+    "mato grosso", "mato grosso do sul", "minas gerais", "para",
+    "paraiba", "parana", "pernambuco", "piaui", "rio de janeiro",
+    "rio grande do norte", "rio grande do sul", "rondonia", "roraima",
+    "santa catarina", "sao paulo", "sergipe", "tocantins",
+    "ac", "al", "ap", "am", "ba", "ce", "df", "es", "go", "ma",
+    "mt", "ms", "mg", "pa", "pb", "pr", "pe", "pi", "rj", "rn",
+    "rs", "ro", "rr", "sc", "sp", "se", "to",
+})
 
 
 def parse_gupy_detail(corpo: str, url_final: str = "") -> dict[str, str]:
@@ -125,21 +147,50 @@ def _nome_empresa(raw: dict) -> str:
     return nome
 
 
+def _eh_vaga_brasil(raw: dict) -> bool:
+    """Descarta vagas publicadas fora do Brasil no Portal Gupy.
+
+    Na API atual do portal, vagas presenciais ou hibridas no Brasil trazem
+    `state` com o nome da UF; vagas da America Latina (Bogota, Lima, Santiago,
+    etc.) vem com `city` preenchida e `state` vazio. Vagas remotas nacionais
+    sem cidade nem estado continuam elegiveis.
+    """
+    country = normalize(raw.get("country") or "")
+    if country and country not in {"brasil", "brazil"}:
+        return False
+    state = normalize(raw.get("state") or "")
+    city = (raw.get("city") or "").strip()
+    if state:
+        return state in _ESTADOS_BRASIL
+    if city and not country:
+        return False
+    return True
+
+
 class GupySource(JobSource):
     name = "gupy"
     label = "Gupy (portal.gupy.io)"
+    COLLECTION_PROFILE = "tech-broad-v1"
     MAX_PAGES_PER_TERM = 20
+
+    def fetch(self, terms: list[str]) -> list[Job]:
+        """Usa consultas amplas de TI na rodada padrao; respeita --terms customizado."""
+        consultas = load_gupy_queries()
+        effective = consultas if consultas and terms == load_search_terms() else terms
+        return super().fetch(effective)
 
     def fetch_term(self, term: str) -> list[Job]:
         jobs: list[Job] = []
-        seen_ids: set[str] = set()
+        seen_raw_ids: set[str] = set()
         limit = min(self.settings.page_size, MAX_LIMIT)
         start_page = max(0, self.settings.start_page - 1)
         end_page = max(start_page + 1, self.page_limit())
 
         for page in range(start_page, end_page):
-
             offset = page * limit
+            if offset >= MAX_OFFSET:
+                break
+
             payload = self.session.get_json(
                 API_URL,
                 params={"jobName": term, "limit": limit, "offset": offset},
@@ -163,18 +214,33 @@ class GupySource(JobSource):
             if not batch:
                 break  # fim real da paginacao
 
-            new_in_page = 0
+            new_raw_in_page = 0
+            older_in_page = 0
             for raw in batch:
-                job = self._parse(raw, term)
-                if job is None or job.external_id in seen_ids:
+                if not isinstance(raw, dict):
                     continue
-                seen_ids.add(job.external_id)
-                jobs.append(job)
-                new_in_page += 1
+                pub_date = (raw.get("publishedDate") or "")[:10]
+                if pub_date and pub_date < MIN_PUBLISHED_DATE:
+                    older_in_page += 1
+                    continue
+                raw_id = raw.get("id")
+                if raw_id is None:
+                    continue
+                ext_id = str(raw_id)
+                if ext_id in seen_raw_ids:
+                    continue
+                seen_raw_ids.add(ext_id)
+                new_raw_in_page += 1
+
+                job = self._parse(raw, term)
+                if job is not None:
+                    jobs.append(job)
 
             if len(batch) < limit:
                 break  # ultima pagina
-            if new_in_page == 0:
+            if older_in_page == len(batch):
+                break  # ordenacao decrescente por data; paginas seguintes sao mais antigas
+            if new_raw_in_page == 0 and older_in_page == 0:
                 break  # API repetindo resultados; evita loop inutil
 
         return jobs
@@ -183,6 +249,9 @@ class GupySource(JobSource):
         job_id = raw.get("id")
         title = raw.get("name")
         if job_id is None or not title:
+            return None
+
+        if not _eh_vaga_brasil(raw):
             return None
 
         city = (raw.get("city") or "").strip()
@@ -196,7 +265,7 @@ class GupySource(JobSource):
             return None
 
         pub_date = (raw.get("publishedDate") or "")[:10]
-        if pub_date and pub_date < "2026-01-01":
+        if pub_date and pub_date < MIN_PUBLISHED_DATE:
             return None
 
         return Job(

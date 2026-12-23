@@ -175,6 +175,12 @@ def load_jobbol_searches() -> dict[str, dict[str, str]]:
     return (_collector_rules().get("jobbol") or {}).get("buscas") or {}
 
 
+def load_gupy_queries() -> list[str]:
+    """Consultas amplas de TI usadas pela Gupy na rodada padrao."""
+    consultas = (_collector_rules().get("gupy") or {}).get("consultas") or []
+    return [str(q).strip() for q in consultas if str(q).strip()]
+
+
 @lru_cache(maxsize=1)
 def load_workplace_overrides() -> dict[tuple[str, str], str]:
     """Carrega modalidades conferidas no campo oficial do portal."""
