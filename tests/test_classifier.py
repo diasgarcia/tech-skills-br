@@ -628,3 +628,45 @@ def test_devops_com_atividades_explicitas_de_conformidade_e_seguranca(clf):
     result = clf.classify(title, description)
 
     assert result.area == "Segurança"
+
+
+@pytest.mark.parametrize(
+    ("title", "description", "expected"),
+    [
+        ("PROFESSOR AUXILIAR I - ANÁLISE E DESENVOLVIMENTO DE SISTEMAS", "Ministrar aulas na graduação.", False),
+        ("Programador de PCP Jr - Diadema", "Planejamento e controle de produção na fábrica.", False),
+        ("Estagiário - Tecnologia Florestal | Diretoria Florestal", "Produção de celulose de eucalipto.", False),
+        ("Analista de Suporte a Vendas Jr.", "Apoio à equipe comercial de veículos pesados.", False),
+        ("ANALISTA SISTEMA QUALIDADE JR", "Gestão do sistema da qualidade ISO 9001.", False),
+        ("Estagiário(a) de Pesquisa & Desenvolvimento", "Projetos de P&D industrial.", False),
+        ("Estágio Administrativo em Sistemas de Gestão", "Governança e normas ISO.", False),
+        ("Estagiário (a) | TMT (Tecnologia, Mídia e Telecomunicações)", "Escritório de advocacia.", False),
+        ("ESTAGIÁRIO(A) DE FINANÇAS E CONTRATOS (GOVERNANÇA DE TI)", "Controle de contratos e orçamento.", False),
+        ("ESTÁGIO TÉCNICO EM SISTEMAS AUDIOVISUAIS", "Suporte a estúdios de TV e áudio.", False),
+        ("Estagiário - Desenvolvimento Técnico | Diretoria Comercial", "Apoio à equipe comercial.", False),
+        (
+            "Estagiário - Inovação e Tecnologia (Gerencia de Confiabilidade) | Diretoria Industrial",
+            "Produzimos celulose de eucalipto com qualidade internacional.",
+            False,
+        ),
+        (
+            "Estagiário em Engenharia (Suporte) - SOLENIS",
+            "Documentações técnicas relacionadas a equipamentos, máquinas e sistemas industriais.",
+            False,
+        ),
+        (
+            "SENAI | Programa Trainee – Instrutor(a) de Educação Profissional Técnica – Tecnologia da Informação",
+            "Educação profissional técnica na indústria.",
+            False,
+        ),
+        (
+            "Junior QA Automation / Pesquisa + Desenvolvimento",
+            "Automação de testes de software com Selenium, Cypress e APIs.",
+            True,
+        ),
+    ],
+)
+def test_tech_gate_exclui_ruido_da_auditoria_gupy_e_preserva_qa(clf, title, description, expected):
+    result = clf.is_tech(title, description)
+
+    assert result is expected

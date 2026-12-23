@@ -192,3 +192,23 @@ def test_preserva_pl_i_e_anuncio_que_oferece_uma_vaga_de_auxiliar():
     assert [(job.external_id, job.seniority) for job in kept] == [
         ("1", "Júnior"), ("2", "Júnior"), ("3", "Estágio"),
     ]
+
+
+def test_lideranca_e_sigla_ti_nao_entram_por_inferencia_de_n1_ou_nivel_i():
+    jobs = [
+        Job(source="gupy", external_id="1", title="Coordenador de Atendimento Suporte Técnico N1"),
+        Job(source="gupy", external_id="2", title="LIDER TECNICO SUPORTE I"),
+        Job(source="linkedin", external_id="3", title="Tech Lead I"),
+        Job(source="linkedin", external_id="4", title="Gerente de Dados I"),
+        Job(source="linkedin", external_id="5", title="Supervisor(a) de Infraestrutura de T.I"),
+        Job(source="linkedin", external_id="6", title="Analista de T.I"),
+        Job(source="gupy", external_id="7", title="Desenvolvedor Fullstack I"),
+        Job(source="linkedin", external_id="8", title="ASSISTENTE DE T.I. - GRUPO LIDER - CURITIBA/PR"),
+        Job(source="solides", external_id="9", title="Assistente de Gerente de CGR"),
+    ]
+
+    kept = filter_entry_level(jobs)
+
+    assert [(job.external_id, job.seniority) for job in kept] == [
+        ("7", "Júnior"), ("8", "Júnior"), ("9", "Júnior"),
+    ]

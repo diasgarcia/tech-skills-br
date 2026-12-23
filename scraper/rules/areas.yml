@@ -293,6 +293,37 @@ tech_gate:
     - estagio em revisao de texto
     - estagio em edicao e criacao de videos
     - aprendiz administrativo em tecnologia
+    # Casos confirmados na auditoria da expansao da Gupy: docencia, PCP
+    # industrial, vendas, juridico, P&D sem "e" ("&" vira espaco),
+    # audiovisual, financas/contratos e vaga de teste logistico.
+    - professor auxiliar
+    - professor assistente
+    - instrutor de educacao profissional
+    - instrutor a de educacao profissional
+    - instrutor de areas especificas
+    - programador de pcp
+    - programadora de pcp
+    - programador pcp
+    - tecnologia florestal
+    - suporte a vendas
+    - suporte de vendas
+    - sistema qualidade
+    - administrativo em sistemas de gestao
+    - atendimento logistico
+    - financas e contratos
+    - sistemas audiovisuais
+    - tecnologia midia e telecomunicacoes
+    - estagio em pesquisa desenvolvimento
+    - estagio de pesquisa desenvolvimento
+    - estagiario de pesquisa desenvolvimento
+    - estagiaria de pesquisa desenvolvimento
+    - estagiaria em pesquisa desenvolvimento
+    - estagiario a de pesquisa desenvolvimento
+    - estagiario a em pesquisa desenvolvimento
+    - estagiario pesquisa desenvolvimento
+    - assistente pesquisa desenvolvimento
+    - analista de pesquisa desenvolvimento
+    - desenvolvimento tecnico diretoria comercial
 
   # Alguns titulos tambem nomeiam funcoes validas de TI. Nesses casos, a vaga
   # so e bloqueada quando a descricao confirma o contexto fora do recorte.
@@ -387,6 +418,16 @@ tech_gate:
         - estagiario na area de engenharia eletrica
       descricao:
         - desenvolvimento de chicotes diagramas e modelamento 3d e 2d
+    - titulo:
+        - inovacao e tecnologia
+      descricao:
+        - diretoria industrial
+        - celulose de eucalipto
+    - titulo:
+        - estagiario em engenharia
+      descricao:
+        - maquinas e sistemas industriais
+        - equipamentos maquinas e sistemas industriais
     # Não excluir "suporte administrativo" por título: há vagas válidas de
     # help desk, infraestrutura e gestão de acessos com esse nome.
     - titulo:

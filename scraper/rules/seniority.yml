@@ -43,7 +43,7 @@ inferir_junior:
   - \biniciante\b
   - \bassistente\b
   - \bauxiliar\b
-  - \bi\b$          # "Desenvolvedor I"
+  - (?<!t\.)\bi\b$  # "Desenvolvedor I", sem confundir com "T.I"
 
 # Níveis declarados têm prioridade sobre N1, assistente e nível I.
 # Títulos que também declaram Júnior continuam elegíveis no modo padrão.
@@ -55,6 +55,15 @@ acima_explicito:
   - \bmid level\b
   - \bespecialista\b
   - \bexpert\b
+  - \btech lead\b
+  - \bteam lead\b
+  - \bcoordenador\b
+  - \bcoordenadora\b
+  - (?<!\bgrupo )\blider\b
+  - (?<!\bassistente de )\bgerente\b
+  - \bsupervisor\b
+  - \bsupervisora\b
+  - \bhead\b
 
 descricao_acima:
   - \b(?:vaga|oportunidade) (?:e )?especial para profissionais pleno senior\b

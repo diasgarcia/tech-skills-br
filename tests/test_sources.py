@@ -149,6 +149,18 @@ def test_gupy_aceita_vaga_brasileira_e_remota_sem_estado(overrides, expected_loc
     assert job.location == expected_location
 
 
+def test_gupy_descarta_anuncio_de_teste_em_producao():
+    raw = dict(
+        GUPY_JOB,
+        description="<p>ESSA NÃO É UMA VAGA REAL, É UM TESTE EM PRODUÇÃO</p>",
+    )
+    source = _source(GupySource)
+
+    job = source._parse(raw, "analista de suporte")
+
+    assert job is None
+
+
 def test_vagas_parse_page():
     source = _source(VagasComSource)
 

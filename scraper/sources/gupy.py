@@ -268,13 +268,18 @@ class GupySource(JobSource):
         if pub_date and pub_date < MIN_PUBLISHED_DATE:
             return None
 
+        raw_description = raw.get("description") or ""
+        norm_desc = normalize(strip_html(raw_description))
+        if "nao e uma vaga real" in norm_desc or "teste em producao" in norm_desc:
+            return None
+
         return Job(
             source=self.name,
             external_id=str(job_id),
             title=title,
             company=_nome_empresa(raw),
             url=url,
-            description=raw.get("description") or "",
+            description=raw_description,
             location=location,
             workplace_type=normalize_workplace(
                 raw.get("workplaceType")
