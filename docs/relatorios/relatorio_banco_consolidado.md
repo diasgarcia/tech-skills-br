@@ -1,9 +1,9 @@
-# Relatório Consolidado da Base de Vagas (14897 vagas)
+# Relatório Consolidado da Base de Vagas (14901 vagas)
 
-- **Data de geração:** 24/12/2026 19:24 (Brasília)
-- **Período coberto:** 01/01/2026 até 24/12/2026
-- **Total de vagas consolidadas:** 14897
-- **Vagas novas no dia (24/12/2026, Brasília):** 33
+- **Data de geração:** 25/12/2026 19:23 (Brasília)
+- **Período coberto:** 01/01/2026 até 25/12/2026
+- **Total de vagas consolidadas:** 14901
+- **Vagas novas no dia (25/12/2026, Brasília):** 4
 
 Os resultados descrevem os anúncios coletados. As menções identificadas não representam toda a demanda do mercado nem o número de contratações.
 
@@ -11,13 +11,13 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Posição | Área | Vagas | % | Gráfico |
 |---|---|---|---|---|
-| 1 | Suporte Técnico | 4711 | 31.6% | ######.............. |
+| 1 | Suporte Técnico | 4712 | 31.6% | ######.............. |
 | 2 | Engenharia de Software | 2042 | 13.7% | ###................. |
 | 3 | Infraestrutura / Redes | 1339 | 9.0% | ##.................. |
 | 4 | Service Desk / Help Desk | 1017 | 6.8% | #................... |
-| 5 | Data | 933 | 6.3% | #................... |
-| 6 | Backend | 761 | 5.1% | #................... |
-| 7 | Outros/TI Geral | 756 | 5.1% | #................... |
+| 5 | Data | 934 | 6.3% | #................... |
+| 6 | Backend | 762 | 5.1% | #................... |
+| 7 | Outros/TI Geral | 757 | 5.1% | #................... |
 | 8 | Field Service / Hardware | 523 | 3.5% | #................... |
 | 9 | Segurança | 446 | 3.0% | #................... |
 | 10 | Sistemas / ERP | 422 | 2.8% | #................... |
@@ -34,12 +34,12 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Região | Vagas | % | Gráfico |
 |---|---|---|---|
-| Sudeste | 8138 | 54.6% | ###########......... |
+| Sudeste | 8140 | 54.6% | ###########......... |
 | Sul | 2859 | 19.2% | ####................ |
 | Nordeste | 1251 | 8.4% | ##.................. |
 | Remoto Nacional | 911 | 6.1% | #................... |
-| Centro-Oeste | 869 | 5.8% | #................... |
-| Nacional | 449 | 3.0% | #................... |
+| Centro-Oeste | 870 | 5.8% | #................... |
+| Nacional | 450 | 3.0% | #................... |
 | Norte | 366 | 2.5% | .................... |
 | Não informado | 54 | 0.4% | .................... |
 
@@ -47,13 +47,13 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Posição | Polo | Vagas | % | Gráfico |
 |---|---|---|---|---|
-| 1 | São Paulo | 3969 | 26.6% | #####............... |
+| 1 | São Paulo | 3970 | 26.6% | #####............... |
 | 2 | Belo Horizonte | 966 | 6.5% | #................... |
 | 3 | Remoto | 911 | 6.1% | #................... |
-| 4 | Rio de Janeiro | 796 | 5.3% | #................... |
+| 4 | Rio de Janeiro | 797 | 5.3% | #................... |
 | 5 | Curitiba | 630 | 4.2% | #................... |
 | 6 | Porto Alegre | 620 | 4.2% | #................... |
-| 7 | Nacional | 449 | 3.0% | #................... |
+| 7 | Nacional | 450 | 3.0% | #................... |
 | 8 | Campinas | 420 | 2.8% | #................... |
 | 9 | Florianópolis | 358 | 2.4% | .................... |
 | 10 | Fortaleza | 321 | 2.2% | .................... |
@@ -62,30 +62,30 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Modalidade | Vagas | % | Gráfico |
 |---|---|---|---|
-| Presencial | 10596 | 71.1% | ##############...... |
-| Híbrido | 2360 | 15.8% | ###................. |
-| Remoto | 1685 | 11.3% | ##.................. |
-| Não informado | 256 | 1.7% | .................... |
+| Presencial | 10609 | 71.2% | ##############...... |
+| Híbrido | 2361 | 15.8% | ###................. |
+| Remoto | 1688 | 11.3% | ##.................. |
+| Não informado | 243 | 1.6% | .................... |
 
 ## Distribuição por Nível de Entrada
 
 | Senioridade | Vagas | % |
 |---|---|---|
-| Júnior | 10616 | 71.3% |
-| Estágio | 3883 | 26.1% |
-| Aprendiz | 228 | 1.5% |
+| Júnior | 10618 | 71.3% |
+| Estágio | 3884 | 26.1% |
+| Aprendiz | 229 | 1.5% |
 | Trainee | 170 | 1.1% |
 
 ## Distribuição por Portal de Origem
 
 | Portal | Vagas | % |
 |---|---|---|
-| linkedin | 9011 | 60.5% |
+| linkedin | 9013 | 60.5% |
 | infojobs | 1565 | 10.5% |
 | solides | 1424 | 9.6% |
 | gupy | 1326 | 8.9% |
-| jobbol | 581 | 3.9% |
-| vagas | 295 | 2.0% |
+| jobbol | 582 | 3.9% |
+| vagas | 296 | 2.0% |
 | recrutei | 294 | 2.0% |
 | abler | 262 | 1.8% |
 | geekhunter | 130 | 0.9% |
@@ -95,22 +95,22 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Posição | Tecnologia | Anúncios com menção identificada |
 |---|---|---|
-| 1 | Gestão de Chamados | 4119 |
+| 1 | Gestão de Chamados | 4121 |
 | 2 | Redes de Computadores | 3494 |
 | 3 | Hardware | 3004 |
-| 4 | Inglês | 2823 |
+| 4 | Inglês | 2824 |
 | 5 | Banco de Dados | 2820 |
 | 6 | Windows | 2622 |
 | 7 | Sistemas Operacionais | 2613 |
-| 8 | Pacote Office | 2530 |
-| 9 | SQL | 2364 |
-| 10 | Python | 1907 |
-| 11 | Excel | 1815 |
+| 8 | Pacote Office | 2532 |
+| 9 | SQL | 2365 |
+| 10 | Python | 1908 |
+| 11 | Excel | 1817 |
 | 12 | Segurança da Informação | 1752 |
-| 13 | Git | 1706 |
-| 14 | Inteligência Artificial | 1672 |
+| 13 | Git | 1707 |
+| 14 | Inteligência Artificial | 1673 |
 | 15 | Infraestrutura de TI | 1670 |
-| 16 | APIs | 1664 |
+| 16 | APIs | 1665 |
 | 17 | Montagem e Manutenção de PCs | 1571 |
 | 18 | Suporte N1/N2 | 1525 |
 | 19 | Linux | 1421 |
