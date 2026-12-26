@@ -1,9 +1,14 @@
 <app-card>
   <div class="vagas-header">
     <div>
-      <div class="card-title bold">Navegador de Vagas Recentes</div>
+      <div class="card-title bold">Navegador de Vagas</div>
       <p class="hint">
-        Consulte anúncios dos últimos 30 dias, modalidade, localidade e links originais.
+        @if (store.fallbackMode()) {
+          Consulte anúncios dos últimos 30 dias, modalidade, localidade e links originais.
+        } @else {
+          Consulte toda a base histórica de anúncios via API v2, com busca textual, modalidade e
+          links originais.
+        }
       </p>
     </div>
     <div class="filters">
@@ -57,6 +62,11 @@
   </div>
 
   <p class="count-info" id="vagas-count-info" role="status">{{ countInfo() }}</p>
+  @if (store.fallbackMode()) {
+    <p class="fallback-notice" id="vagas-fallback-notice" role="status">
+      Modo de contingência: exibindo vagas dos últimos 30 dias.
+    </p>
+  }
   <button
     mat-stroked-button
     class="tsbr-outlined-btn retry-btn"
@@ -150,7 +160,7 @@
     @if (
       !store.loading() && !store.error() && store.vagas() !== null && store.visible().length === 0
     ) {
-      <p class="empty-message">Nenhuma vaga recente encontrada para os filtros aplicados.</p>
+      <p class="empty-message">Nenhuma vaga encontrada para os filtros aplicados.</p>
     }
     <button
       mat-stroked-button
@@ -158,9 +168,10 @@
       id="vagas-more"
       type="button"
       [hidden]="!store.hasMore()"
+      [disabled]="store.loadingMore()"
       (click)="store.showMore()"
     >
-      Mostrar mais vagas
+      {{ store.loadingMore() ? 'Carregando...' : 'Mostrar mais vagas' }}
     </button>
   </app-scroll-table>
 </app-card>

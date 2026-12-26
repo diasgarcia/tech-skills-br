@@ -75,10 +75,13 @@ export class VagasExplorer {
   private closeTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly countInfo = computed(() => {
-    if (this.store.loading()) return 'Carregando vagas recentes...';
+    if (this.store.loading()) return 'Carregando vagas...';
     if (this.store.error()) return 'Não foi possível carregar as vagas. Tente novamente.';
     if (this.store.vagas() !== null) {
-      return `Exibindo ${this.store.filtered().length} vagas recentes encontradas`;
+      if (this.store.fallbackMode()) {
+        return `Exibindo ${this.store.totalCount()} vagas recentes encontradas`;
+      }
+      return `Exibindo ${this.store.visible().length} de ${this.store.totalCount()} vagas encontradas`;
     }
     return '';
   });

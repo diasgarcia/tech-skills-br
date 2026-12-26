@@ -120,3 +120,31 @@ export interface Vaga {
   url?: string | null;
   tecnologias?: string[] | null;
 }
+
+export interface VagasV2Query {
+  q?: string;
+  skill?: string;
+  area?: string;
+  modalidade?: string;
+  senioridade?: string;
+  fonte?: string;
+  regiao?: string;
+  polo?: string;
+  de?: string;
+  ate?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface PaginacaoVagasV2 {
+  pagina: number;
+  limite: number;
+  total: number;
+  total_paginas: number;
+  tem_proxima: boolean;
+}
+
+export interface PaginaVagasV2 {
+  dados: Vaga[];
+  paginacao: PaginacaoVagasV2;
+}

@@ -134,7 +134,12 @@ describe('App', () => {
     expect(document.body.classList.contains('table-tab-active')).toBe(true);
     expect(scrollSpy).toHaveBeenCalledWith(0, 0);
     expect(selectTabSpy).toHaveBeenCalledWith('vagas');
-    http.expectOne(API_ENDPOINTS.vagasRecentes).flush([{ titulo: 'Vaga' }]);
+    http
+      .expectOne((r) => r.url === API_ENDPOINTS.vagasV2)
+      .flush({
+        dados: [{ id: 1, titulo: 'Vaga' }],
+        paginacao: { pagina: 1, limite: 50, total: 1, total_paginas: 1, tem_proxima: false },
+      });
     await settle();
 
     buttons[0].click();
@@ -146,7 +151,7 @@ describe('App', () => {
     buttons[3].click();
     fixture.detectChanges();
     await settle();
-    http.expectNone(API_ENDPOINTS.vagasRecentes);
+    http.expectNone((r) => r.url === API_ENDPOINTS.vagasV2);
   });
 
   it('navega para Explorador por Área ao clicar em uma área no Resumo', async () => {

@@ -418,3 +418,39 @@ def test_exportacao_gera_pastas_compactas_indices_e_modalidade_declarada(tmp_pat
 
     suporte_vagas = json.loads((out_dir / "areas" / "suporte-tecnico.json").read_text(encoding="utf-8"))
     assert [v["titulo"] for v in suporte_vagas] == ["Estágio Suporte"]
+
+
+def test_exportacao_perfil_hibrido_gera_apenas_4_jsons_e_remove_obsoletos(tmp_path):
+    db_path = tmp_path / "hibrido.db"
+    init_db(db_path)
+    with closing(connect_sqlite(db_path)) as conn, conn:
+        _add_vaga(
+            conn,
+            source="gupy",
+            external_id="1",
+            title="Dev Python Jr",
+            area="Backend",
+            published_date=date(2026, 12, 20),
+        )
+
+    out_dir = tmp_path / "api_hibrido"
+    (out_dir / "fontes").mkdir(parents=True)
+    (out_dir / "vagas.json").write_text("[]", encoding="utf-8")
+    (out_dir / "fontes" / "gupy.json").write_text("[]", encoding="utf-8")
+
+    files = export_all_pages_data(
+        out_dir,
+        db_path,
+        generated_at=datetime(2026, 12, 26, 12, 0, tzinfo=UTC),
+        perfil="hibrido",
+    )
+
+    assert set(files) == {"resumo", "areas", "tecnologias", "vagas_recentes"}
+    assert not (out_dir / "vagas.json").exists()
+    assert not (out_dir / "fontes" / "gupy.json").exists()
+    resumo = json.loads(files["resumo"].read_text(encoding="utf-8"))
+    areas = json.loads(files["areas"].read_text(encoding="utf-8"))
+    assert "/api/v2/vagas" in resumo["metadados"]["endpoints_disponiveis"]
+    assert "/api/vagas.json" not in resumo["metadados"]["endpoints_disponiveis"]
+    assert areas[0]["endpoint"] == "/api/v2/vagas?area=backend"
+

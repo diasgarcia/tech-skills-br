@@ -21,57 +21,55 @@ export class ApiDocs {
   protected readonly trackByEndpoint = (_: number, row: ApiEndpoint) => row.href;
   protected readonly copiedKey = signal<string | null>(null);
   protected readonly curlCommand =
-    'curl -s https://techskillsbr.diasgarcia.com/api/modalidades/remoto.json | jq .[0:5]';
+    'curl -s "https://techskillsbr.diasgarcia.com/api/v2/vagas?skill=python&modalidade=remoto&limit=5" | jq .dados';
 
   protected readonly endpoints: readonly ApiEndpoint[] = [
     {
+      endpoint: 'GET /api/v2/vagas',
+      href: 'api/v2/vagas',
+      description: 'Busca paginada na base histórica completa (FTS5) com filtros combinados:',
+      code: '?q=&skill=&area=&modalidade=&senioridade=&fonte=&regiao=&polo=&de=&ate=&page=1&limit=20',
+    },
+    {
+      endpoint: 'GET /api/v2/vagas/{id}',
+      href: 'api/v2/docs',
+      description: 'Detalhamento completo dos metadados derivados públicos de uma vaga específica',
+    },
+    {
+      endpoint: 'GET /api/v2/filtros',
+      href: 'api/v2/filtros',
+      description:
+        'Facetas e contagens disponíveis (áreas, fontes, modalidades, senioridades e top skills)',
+    },
+    {
+      endpoint: 'GET /api/v2/health',
+      href: 'api/v2/health',
+      description: 'Saúde da API Edge e carimbo da última sincronização incremental no D1',
+    },
+    {
+      endpoint: 'GET /api/v2/openapi.json',
+      href: 'api/v2/openapi.json',
+      description: 'Especificação OpenAPI 3.1 da API v2 (interface interativa em /api/v2/docs)',
+    },
+    {
       endpoint: 'GET /api/resumo.json',
       href: 'api/resumo.json',
-      description: 'Metadados gerais, KPIs e distribuições de áreas e regiões',
+      description: 'JSON estático na CDN com metadados gerais, KPIs e distribuições agregadas',
     },
     {
       endpoint: 'GET /api/areas.json',
       href: 'api/areas.json',
-      description: 'Ranking consolidado de todas as áreas técnicas com contagens e percentuais',
+      description: 'JSON estático na CDN com ranking consolidado das áreas técnicas',
     },
     {
       endpoint: 'GET /api/tecnologias.json',
       href: 'api/tecnologias.json',
-      description: 'Ranking de tecnologias e habilidades identificadas nos anúncios',
-    },
-    {
-      endpoint: 'GET /api/vagas.json',
-      href: 'api/vagas.json',
-      description: 'Base completa com todos os anúncios catalogados',
+      description: 'JSON estático na CDN com ranking de tecnologias e habilidades',
     },
     {
       endpoint: 'GET /api/vagas-recentes.json',
       href: 'api/vagas-recentes.json',
-      description: 'Anúncios publicados nos últimos 30 dias, no momento da geração',
-    },
-    {
-      endpoint: 'GET /api/fontes/index.json',
-      href: 'api/fontes/index.json',
-      description: 'Catálogo de portais e acesso por fonte em',
-      code: '/api/fontes/{slug}.json',
-    },
-    {
-      endpoint: 'GET /api/areas/index.json',
-      href: 'api/areas/index.json',
-      description: 'Catálogo de áreas e acesso por área em',
-      code: '/api/areas/{slug}.json',
-    },
-    {
-      endpoint: 'GET /api/modalidades/index.json',
-      href: 'api/modalidades/index.json',
-      description: 'Catálogo de modalidades e acesso por regime em',
-      code: '/api/modalidades/{slug}.json',
-    },
-    {
-      endpoint: 'GET /api/senioridades/index.json',
-      href: 'api/senioridades/index.json',
-      description: 'Catálogo de senioridades e acesso por nível em',
-      code: '/api/senioridades/{slug}.json',
+      description: 'JSON estático dos últimos 30 dias (usado também como fallback de contingência)',
     },
   ];
 

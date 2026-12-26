@@ -5,6 +5,11 @@ export const API_ENDPOINTS = {
   tecnologias: 'api/tecnologias.json',
   areas: 'api/areas.json',
   vagasRecentes: 'api/vagas-recentes.json',
+  vagasV2: 'api/v2/vagas',
+  filtrosV2: 'api/v2/filtros',
+  healthV2: 'api/v2/health',
+  docsV2: 'api/v2/docs',
+  openApiV2: 'api/v2/openapi.json',
 } as const;
 
 export const ANALYTICS_CONFIG = {

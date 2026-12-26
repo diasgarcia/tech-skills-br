@@ -1,8 +1,12 @@
 <app-card>
-  <div class="card-title bright-title">Endpoints da API JSON Estática (CORS Aberto)</div>
+  <div class="card-title bright-title">
+    API Pública v2 (Cloudflare D1) &amp; JSONs Estáticos (CORS Aberto)
+  </div>
   <p class="hint">
-    Os dados consolidados estão disponíveis publicamente em formato JSON para consumo direto no
-    Postman, Python, JavaScript, R ou Power BI:
+    Consulte a base histórica com busca textual e filtros combinados pela API v2 (documentação
+    interativa no
+    <a href="api/v2/docs" target="_blank" rel="noopener noreferrer">Swagger UI ↗</a>) ou consuma os
+    JSONs agregados direto da CDN no Postman, Python, JavaScript, R ou Power BI:
   </p>
 
   <table mat-table [dataSource]="endpoints" [trackBy]="trackByEndpoint" class="api-table">
@@ -35,7 +39,9 @@
           >
             {{ copiedKey() === row.href ? 'Copiado' : 'Copiar' }}
           </button>
-          <a [href]="row.href" target="_blank" rel="noopener noreferrer" title="Abrir JSON">↗</a>
+          <a [href]="row.href" target="_blank" rel="noopener noreferrer" title="Abrir endpoint"
+            >↗</a
+          >
         </div>
       </td>
     </ng-container>

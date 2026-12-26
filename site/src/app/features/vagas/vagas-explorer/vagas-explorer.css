@@ -84,6 +84,12 @@ app-card {
   margin-bottom: 6px;
 }
 
+.fallback-notice {
+  font-size: 11px;
+  color: var(--accent);
+  margin: -2px 0 8px;
+}
+
 .more-btn {
   margin: 10px;
 }

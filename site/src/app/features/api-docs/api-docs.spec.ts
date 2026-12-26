@@ -6,7 +6,7 @@ describe('ApiDocs', () => {
     await TestBed.configureTestingModule({ imports: [ApiDocs] }).compileComponents();
   });
 
-  it('lista os endpoints públicos com links seguros e comando de terminal', () => {
+  it('lista os endpoints da API v2 e JSONs estáticos com Swagger UI e comando curl', () => {
     const fixture = TestBed.createComponent(ApiDocs);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
@@ -14,28 +14,29 @@ describe('ApiDocs', () => {
     const links = Array.from(element.querySelectorAll<HTMLAnchorElement>('.api-table a'));
 
     expect(rows).toHaveLength(9);
-    expect(rows[0].textContent).toContain('GET /api/resumo.json');
-    expect(rows[0].textContent).toContain('Metadados gerais');
+    expect(rows[0].textContent).toContain('GET /api/v2/vagas');
+    expect(rows[0].textContent).toContain('FTS5');
     expect(links).toHaveLength(9);
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
+      'api/v2/vagas',
+      'api/v2/docs',
+      'api/v2/filtros',
+      'api/v2/health',
+      'api/v2/openapi.json',
       'api/resumo.json',
       'api/areas.json',
       'api/tecnologias.json',
-      'api/vagas.json',
       'api/vagas-recentes.json',
-      'api/fontes/index.json',
-      'api/areas/index.json',
-      'api/modalidades/index.json',
-      'api/senioridades/index.json',
     ]);
     for (const link of links) {
       expect(link.getAttribute('target')).toBe('_blank');
       expect(link.getAttribute('rel')).toBe('noopener noreferrer');
-      expect(link.getAttribute('title')).toBe('Abrir JSON');
+      expect(link.getAttribute('title')).toBe('Abrir endpoint');
     }
-    expect(element.textContent).toContain('/api/fontes/{slug}.json');
+    const swaggerLink = element.querySelector<HTMLAnchorElement>('.hint a');
+    expect(swaggerLink?.getAttribute('href')).toBe('api/v2/docs');
     expect(element.querySelector('pre code')?.textContent).toBe(
-      'curl -s https://techskillsbr.diasgarcia.com/api/modalidades/remoto.json | jq .[0:5]',
+      'curl -s "https://techskillsbr.diasgarcia.com/api/v2/vagas?skill=python&modalidade=remoto&limit=5" | jq .dados',
     );
   });
 
@@ -56,7 +57,7 @@ describe('ApiDocs', () => {
     await Promise.resolve();
     fixture.detectChanges();
     expect(writeText).toHaveBeenCalledWith(
-      new URL('api/resumo.json', window.location.href).toString(),
+      new URL('api/v2/vagas', window.location.href).toString(),
     );
     expect(endpointCopyBtn.textContent?.trim()).toBe('Copiado');
 
@@ -64,7 +65,7 @@ describe('ApiDocs', () => {
     await Promise.resolve();
     fixture.detectChanges();
     expect(writeText).toHaveBeenCalledWith(
-      'curl -s https://techskillsbr.diasgarcia.com/api/modalidades/remoto.json | jq .[0:5]',
+      'curl -s "https://techskillsbr.diasgarcia.com/api/v2/vagas?skill=python&modalidade=remoto&limit=5" | jq .dados',
     );
     expect(curlCopyBtn.textContent?.trim()).toBe('Copiado');
   });

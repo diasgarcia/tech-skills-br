@@ -95,7 +95,12 @@
               {
                 "@type": "DataDownload",
                 "encodingFormat": "application/json",
-                "contentUrl": "https://techskillsbr.diasgarcia.com/api/summary.json"
+                "contentUrl": "https://techskillsbr.diasgarcia.com/api/resumo.json"
+              },
+              {
+                "@type": "DataDownload",
+                "encodingFormat": "application/json",
+                "contentUrl": "https://techskillsbr.diasgarcia.com/api/v2/vagas"
               },
               {
                 "@type": "DataDownload",
@@ -109,6 +114,7 @@
               }
             ],
             "sameAs": [
+              "https://techskillsbr.diasgarcia.com/api/v2/docs",
               "https://huggingface.co/datasets/diasgarcia/tech-skills-br",
               "https://www.kaggle.com/datasets/rafaeldiasgarcia/tech-skills-br",
               "https://github.com/diasgarcia/tech-skills-br"
@@ -137,7 +143,19 @@
         </p>
         <ul>
           <li>
-            <a href="https://techskillsbr.diasgarcia.com/api/summary.json">API JSON pública</a>
+            <a href="https://techskillsbr.diasgarcia.com/api/v2/docs"
+              >Documentação interativa da API v2 (Swagger UI)</a
+            >
+          </li>
+          <li>
+            <a href="https://techskillsbr.diasgarcia.com/api/v2/vagas"
+              >API v2 de vagas paginadas (JSON)</a
+            >
+          </li>
+          <li>
+            <a href="https://techskillsbr.diasgarcia.com/api/resumo.json"
+              >Resumo agregado em JSON estático</a
+            >
           </li>
           <li>
             <a href="https://www.kaggle.com/datasets/rafaeldiasgarcia/tech-skills-br"

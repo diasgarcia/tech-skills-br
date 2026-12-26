@@ -155,4 +155,42 @@ describe('ApiService', () => {
     expect(failed).toBe(false);
     expect(result).toEqual([]);
   });
+
+  it('searchVagasV2 envia parâmetros preenchidos e valida estrutura paginada', () => {
+    let result: unknown = null;
+    let failed = false;
+    service
+      .searchVagasV2({ q: ' python ', modalidade: 'Remoto', area: '', page: 2, limit: 20 })
+      .subscribe({
+        next: (value) => (result = value),
+        error: () => (failed = true),
+      });
+
+    const req = http.expectOne(
+      (r) =>
+        r.url === API_ENDPOINTS.vagasV2 &&
+        r.params.get('q') === 'python' &&
+        r.params.get('modalidade') === 'Remoto' &&
+        !r.params.has('area') &&
+        r.params.get('page') === '2' &&
+        r.params.get('limit') === '20',
+    );
+    const payload = {
+      dados: [],
+      paginacao: { pagina: 2, limite: 20, total: 0, total_paginas: 0, tem_proxima: false },
+    };
+    req.flush(payload);
+    expect(failed).toBe(false);
+    expect(result).toEqual(payload);
+
+    failed = false;
+    result = null;
+    service.searchVagasV2().subscribe({
+      next: (value) => (result = value),
+      error: () => (failed = true),
+    });
+    http.expectOne(API_ENDPOINTS.vagasV2).flush({ dados: [], paginacao: { invalido: true } });
+    expect(failed).toBe(true);
+    expect(result).toBeNull();
+  });
 });

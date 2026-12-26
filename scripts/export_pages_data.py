@@ -33,6 +33,7 @@ from scraper.text import normalize
 
 PAGES_API_DIR = ROOT_DIR / "site" / "public" / "api"
 API_SUBDIRS = ("fontes", "areas", "modalidades", "senioridades")
+PERFIS_VALIDOS = ("completo", "hibrido")
 _SLUG_SEP_RE = re.compile(r"[^a-z0-9]+")
 
 logger = logging.getLogger(__name__)
@@ -162,14 +163,26 @@ def _resolve_site_freshness(
 
 
 def export_all_pages_data(
-    output_dir: Path | None = None, db_path: str | Path | None = None,
-    *, generated_at: datetime | None = None,
+    output_dir: Path | None = None,
+    db_path: str | Path | None = None,
+    *,
+    generated_at: datetime | None = None,
+    perfil: str = "completo",
 ) -> dict[str, Path]:
     """Exporta os endpoints; a data de atualização é a geração em UTC.
+
+    Perfis suportados:
+      - ``completo`` (padrão): gera todos os JSONs estáticos e recortes por pasta.
+      - ``hibrido``: gera apenas ``resumo.json``, ``areas.json``, ``tecnologias.json``
+        e ``vagas-recentes.json`` (contingência), deixando listagem/filtros para ``/api/v2/*``.
 
     O período refere-se exclusivamente às datas de publicação dos anúncios.
     Não é inferida uma data de coleta a partir desses campos.
     """
+    if perfil not in PERFIS_VALIDOS:
+        raise ValueError(f"Perfil inválido '{perfil}'. Use um de: {', '.join(PERFIS_VALIDOS)}.")
+
+    is_hibrido = perfil == "hibrido"
     out_dir = output_dir or PAGES_API_DIR
     gerado_em = generated_at or datetime.now(UTC)
     if gerado_em.tzinfo is None:
@@ -212,7 +225,11 @@ def export_all_pages_data(
                 "slug": slugify(a),
                 "vagas": c,
                 "percentual": percentual(c, total_vagas),
-                "endpoint": f"/api/areas/{slugify(a)}.json",
+                "endpoint": (
+                    f"/api/v2/vagas?area={slugify(a)}"
+                    if is_hibrido
+                    else f"/api/areas/{slugify(a)}.json"
+                ),
             }
             for a, c in area_rows
         ]
@@ -254,7 +271,11 @@ def export_all_pages_data(
                 "slug": slugify(m),
                 "vagas": c,
                 "percentual": percentual(c, total_vagas),
-                "endpoint": f"/api/modalidades/{slugify(m)}.json",
+                "endpoint": (
+                    f"/api/v2/vagas?modalidade={slugify(m)}"
+                    if is_hibrido
+                    else f"/api/modalidades/{slugify(m)}.json"
+                ),
             }
             for m, c in workplace_rows
         ]
@@ -269,7 +290,11 @@ def export_all_pages_data(
                 "slug": slugify(f),
                 "vagas": c,
                 "percentual": percentual(c, total_vagas),
-                "endpoint": f"/api/fontes/{slugify(f)}.json",
+                "endpoint": (
+                    f"/api/v2/vagas?fonte={slugify(f)}"
+                    if is_hibrido
+                    else f"/api/fontes/{slugify(f)}.json"
+                ),
             }
             for f, c in source_rows
         ]
@@ -284,7 +309,11 @@ def export_all_pages_data(
                 "slug": slugify(s),
                 "vagas": c,
                 "percentual": percentual(c, total_vagas),
-                "endpoint": f"/api/senioridades/{slugify(s)}.json",
+                "endpoint": (
+                    f"/api/v2/vagas?senioridade={slugify(s)}"
+                    if is_hibrido
+                    else f"/api/senioridades/{slugify(s)}.json"
+                ),
             }
             for s, c in seniority_rows
         ]
@@ -383,17 +412,30 @@ def export_all_pages_data(
                 "ultima_coleta_completa": ultima_coleta_completa,
                 "coleta_parcial": coleta_parcial,
                 "estado_frescor": estado_frescor,
-                "endpoints_disponiveis": [
-                    "/api/resumo.json",
-                    "/api/vagas.json",
-                    "/api/vagas-recentes.json",
-                    "/api/areas.json",
-                    "/api/tecnologias.json",
-                    "/api/fontes/index.json",
-                    "/api/areas/index.json",
-                    "/api/modalidades/index.json",
-                    "/api/senioridades/index.json",
-                ],
+                "endpoints_disponiveis": (
+                    [
+                        "/api/resumo.json",
+                        "/api/vagas-recentes.json",
+                        "/api/areas.json",
+                        "/api/tecnologias.json",
+                        "/api/v2/vagas",
+                        "/api/v2/filtros",
+                        "/api/v2/health",
+                        "/api/v2/docs",
+                    ]
+                    if is_hibrido
+                    else [
+                        "/api/resumo.json",
+                        "/api/vagas.json",
+                        "/api/vagas-recentes.json",
+                        "/api/areas.json",
+                        "/api/tecnologias.json",
+                        "/api/fontes/index.json",
+                        "/api/areas/index.json",
+                        "/api/modalidades/index.json",
+                        "/api/senioridades/index.json",
+                    ]
+                ),
             },
             "areas": areas_payload,
             "fontes": fontes,
@@ -465,15 +507,32 @@ def export_all_pages_data(
         "resumo": out_dir / "resumo.json",
         "areas": out_dir / "areas.json",
         "tecnologias": out_dir / "tecnologias.json",
-        "vagas": out_dir / "vagas.json",
         "vagas_recentes": out_dir / "vagas-recentes.json",
     }
 
     _write_json(files["resumo"], resumo_payload)
     _write_json(files["areas"], areas_payload)
     _write_json(files["tecnologias"], tecnologias_payload)
-    _write_json(files["vagas"], vagas_payload)
     _write_json(files["vagas_recentes"], vagas_recentes_payload)
+
+    if is_hibrido:
+        stale_vagas = out_dir / "vagas.json"
+        if stale_vagas.is_file():
+            stale_vagas.unlink()
+        for folder in API_SUBDIRS:
+            sub_dir = out_dir / folder
+            if sub_dir.is_dir():
+                for stale in sub_dir.glob("*.json"):
+                    stale.unlink()
+                try:
+                    sub_dir.rmdir()
+                except OSError:
+                    pass
+        logger.info("Endpoints estáticos (perfil híbrido) exportados em: %s", out_dir)
+        return files
+
+    files["vagas"] = out_dir / "vagas.json"
+    _write_json(files["vagas"], vagas_payload)
 
     files["fontes_index"] = _write_grouped_endpoints(
         out_dir,
@@ -545,8 +604,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Exporta a API JSON estática para site/public/api/.")
     parser.add_argument("--output-dir", type=Path, default=None, help="Diretório de saída.")
     parser.add_argument("--db", type=Path, default=None, help="Arquivo SQLite existente.")
+    parser.add_argument(
+        "--perfil",
+        choices=PERFIS_VALIDOS,
+        default="completo",
+        help="Perfil de exportação: 'completo' (todos os JSONs) ou 'hibrido' (4 JSONs leves + API v2 no D1).",
+    )
     args = parser.parse_args()
-    export_all_pages_data(args.output_dir, args.db)
+    export_all_pages_data(args.output_dir, args.db, perfil=args.perfil)
 
 
 if __name__ == "__main__":

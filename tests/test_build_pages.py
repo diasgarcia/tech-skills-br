@@ -2,7 +2,7 @@ from pathlib import Path
 
 from bs4 import BeautifulSoup
 
-from scripts.build_pages import API_FILES, API_SUBDIRS, build_pages
+from scripts.build_pages import API_FILES, API_FILES_HIBRIDO, API_SUBDIRS, build_pages
 
 
 def _make_dist(dist: Path) -> None:
@@ -62,3 +62,23 @@ def test_build_pages_copia_subpastas_da_api_e_remove_obsoletos(tmp_path):
     assert (output / "api" / "fontes" / "jobbol.json").is_file()
     assert not (output / "api" / "fontes" / "antigo.json").exists()
     assert not (output / "main-OLDHASH.js").exists()
+
+
+def test_build_pages_perfil_hibrido_aceita_4_jsons_e_remove_vagas_json_obsoleto(tmp_path):
+    dist = tmp_path / "dist"
+    dist.mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><html></html>", encoding="utf-8")
+    api = dist / "api"
+    api.mkdir()
+    for name in API_FILES_HIBRIDO:
+        (api / name).write_text("{}", encoding="utf-8")
+
+    output = tmp_path / "site"
+    (output / "api").mkdir(parents=True)
+    (output / "api" / "vagas.json").write_text("[]", encoding="utf-8")
+
+    build_pages(output, dist_dir=dist, perfil="hibrido")
+
+    assert not (output / "api" / "vagas.json").exists()
+    assert set(path.name for path in (output / "api").iterdir()) == set(API_FILES_HIBRIDO)
+

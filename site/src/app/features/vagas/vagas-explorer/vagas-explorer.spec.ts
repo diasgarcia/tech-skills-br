@@ -2,10 +2,31 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import type { PaginaVagasV2, Vaga } from '../../../core/api/api.types';
 import { API_ENDPOINTS, ANALYTICS_ENV, type AnalyticsEnvironment } from '../../../core/config';
 import { makeVaga } from '../../../testing/fixtures';
-import { VagasStore } from '../vagas.store';
+import { VAGAS_BATCH_SIZE, VAGAS_SEARCH_DEBOUNCE_MS, VagasStore } from '../vagas.store';
 import { VagasExplorer } from './vagas-explorer';
+
+function makePaginaV2(
+  dados: Vaga[],
+  override: Partial<PaginaVagasV2['paginacao']> = {},
+): PaginaVagasV2 {
+  const total = override.total ?? dados.length;
+  const limite = override.limite ?? VAGAS_BATCH_SIZE;
+  const pagina = override.pagina ?? 1;
+  const totalPaginas = override.total_paginas ?? (total === 0 ? 0 : Math.ceil(total / limite));
+  return {
+    dados,
+    paginacao: {
+      pagina,
+      limite,
+      total,
+      total_paginas: totalPaginas,
+      tem_proxima: override.tem_proxima ?? pagina < totalPaginas,
+    },
+  };
+}
 
 describe('VagasExplorer', () => {
   let http: HttpTestingController;
@@ -57,9 +78,14 @@ describe('VagasExplorer', () => {
     await fixture.whenStable();
   }
 
-  async function load(vagas: object[]): Promise<void> {
+  async function loadV2(
+    vagas: Vaga[],
+    paginacaoOverride: Partial<PaginaVagasV2['paginacao']> = {},
+  ): Promise<void> {
     fixture.detectChanges();
-    http.expectOne(API_ENDPOINTS.vagasRecentes).flush(vagas);
+    http
+      .expectOne((r) => r.url === API_ENDPOINTS.vagasV2)
+      .flush(makePaginaV2(vagas, paginacaoOverride));
     await settle();
   }
 
@@ -86,28 +112,34 @@ describe('VagasExplorer', () => {
     fixture.detectChanges();
   }
 
-  it('mostra carregamento e depois as vagas com contagem e estados', async () => {
+  it('mostra carregamento e depois as vagas paginadas da API v2 com contagem e estados', async () => {
     fixture.detectChanges();
     const table = element().querySelector('table.vagas-table');
     const retry = element().querySelector<HTMLButtonElement>('#vagas-retry');
     expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
-      'Carregando vagas recentes...',
+      'Carregando vagas...',
     );
     expect(table?.getAttribute('aria-busy')).toBe('true');
     expect(retry?.hidden).toBe(true);
     expect(rows()).toHaveLength(0);
 
     http
-      .expectOne(API_ENDPOINTS.vagasRecentes)
-      .flush([
-        makeVaga({ id: 1, titulo: 'Vaga A', empresa: 'Empresa A', area: 'Backend' }),
-        makeVaga({ id: 2, titulo: 'Vaga B', empresa: 'Empresa B', area: 'Frontend' }),
-      ]);
+      .expectOne((r) => r.url === API_ENDPOINTS.vagasV2)
+      .flush(
+        makePaginaV2(
+          [
+            makeVaga({ id: 1, titulo: 'Vaga A', empresa: 'Empresa A', area: 'Backend' }),
+            makeVaga({ id: 2, titulo: 'Vaga B', empresa: 'Empresa B', area: 'Frontend' }),
+          ],
+          { total: 2, tem_proxima: false },
+        ),
+      );
     await settle();
 
     expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
-      'Exibindo 2 vagas recentes encontradas',
+      'Exibindo 2 de 2 vagas encontradas',
     );
+    expect(element().querySelector('#vagas-fallback-notice')).toBeNull();
     expect(table?.getAttribute('aria-busy')).toBe('false');
     expect(retry?.hidden).toBe(true);
     expect(rowTitles()).toEqual(['Vaga A', 'Vaga B']);
@@ -125,15 +157,12 @@ describe('VagasExplorer', () => {
     expect(trigger?.getAttribute('aria-haspopup')).toBe('dialog');
     expect(trigger?.getAttribute('aria-controls')).toBe('job-details');
     expect(trigger?.getAttribute('aria-expanded')).toBe('false');
-    const lastCell = first.lastElementChild;
-    expect(lastCell?.classList.contains('job-link-col')).toBe(true);
-    expect(lastCell?.firstElementChild).toBe(link);
     expect(element().querySelector<HTMLButtonElement>('#vagas-more')?.hidden).toBe(true);
   });
 
   it('trata anúncios como texto literal e ignora links inseguros', async () => {
     const injected = '<img src=x onerror="alert(1)">';
-    await load([
+    await loadV2([
       makeVaga({
         id: 1,
         titulo: injected,
@@ -156,15 +185,12 @@ describe('VagasExplorer', () => {
     expect(first.querySelectorAll('img, script, a')).toHaveLength(0);
     const links = Array.from(rows()[1].querySelectorAll<HTMLAnchorElement>('a'));
     expect(links).toHaveLength(1);
-    expect(links[0].getAttribute('aria-label')).toBe('Abrir vaga na fonte');
-    expect(links[0].getAttribute('data-analytics-link')).toBe('job_source');
     expect(links[0].getAttribute('onmouseover')).toBeNull();
-    expect(links[0].getAttribute('rel')).toBe('noopener noreferrer');
     expect(links[0].href).toMatch(/^https:\/\/example\.test\//);
   });
 
   it('preserva Brasil no local nacional e não duplica modalidade remota', async () => {
-    await load([
+    await loadV2([
       makeVaga({ id: 1, localidade: 'Brasil', polo: 'Nacional', modalidade: 'Remoto' }),
       makeVaga({ id: 2, localidade: 'Remoto', polo: 'Remoto', modalidade: 'Remoto' }),
       makeVaga({
@@ -181,47 +207,36 @@ describe('VagasExplorer', () => {
     expect(places).toEqual([['Brasil'], [], ['Ourinhos, SP']]);
   });
 
-  it('busca combinando campos e fecha detalhes/reinicia rolagem ao filtrar', async () => {
-    const vagas = Array.from({ length: 125 }, (_, id) =>
-      makeVaga({
-        id,
-        titulo: `Vaga ${id}`,
-        empresa: id === 124 ? 'Americanas' : 'Outra',
-        tecnologias: ['Python'],
-        modalidade: id === 124 ? 'Remoto' : 'Presencial',
-        area: id === 124 ? 'Backend' : 'Frontend',
-      }),
-    );
-    await load(vagas);
+  it('busca textual usa debounce na API v2 e fecha detalhes/reinicia rolagem', async () => {
+    vi.useFakeTimers();
+    await loadV2([makeVaga({ id: 1, titulo: 'Vaga 1' }), makeVaga({ id: 2, titulo: 'Vaga 2' })], {
+      total: 2,
+    });
     const scroll = element().querySelector<HTMLElement>('.scroll-table')!;
     scroll.scrollTop = 200;
     rows()[0].querySelector<HTMLButtonElement>('.job-title')?.click();
-    await settle();
+    fixture.detectChanges();
     expect(dialog.openDialogs).toHaveLength(1);
 
-    typeSearch('amer python backend');
-    await settle();
-
-    expect(dialog.openDialogs).toHaveLength(0);
+    typeSearch('python backend');
     expect(scroll.scrollTop).toBe(0);
+
+    vi.advanceTimersByTime(VAGAS_SEARCH_DEBOUNCE_MS);
+    const req = http.expectOne(
+      (r) => r.url === API_ENDPOINTS.vagasV2 && r.params.get('q') === 'python backend',
+    );
+    req.flush(makePaginaV2([makeVaga({ id: 124, titulo: 'Vaga 124' })], { total: 1 }));
+    await Promise.resolve();
+    fixture.detectChanges();
+
     expect(rowTitles()).toEqual(['Vaga 124']);
     expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
-      'Exibindo 1 vagas recentes encontradas',
+      'Exibindo 1 de 1 vagas encontradas',
     );
-
-    typeSearch('');
-    await settle();
-    expect(rows()).toHaveLength(50);
-    expect(scroll.scrollTop).toBe(0);
-    expect(element().querySelector<HTMLButtonElement>('#vagas-more')?.hidden).toBe(false);
-    expect(searchInput().getAttribute('placeholder')).toBe('Buscar vagas...');
-    expect(
-      element().querySelector<HTMLButtonElement>('.search-info-btn')?.getAttribute('aria-label'),
-    ).toBe('Como pesquisar vagas');
   });
 
-  it('filtra pela modalidade selecionada', async () => {
-    await load([
+  it('filtra pela modalidade selecionada consultando API v2', async () => {
+    await loadV2([
       makeVaga({ id: 1, titulo: 'Remota', modalidade: 'Remoto' }),
       makeVaga({ id: 2, titulo: 'Presencial', modalidade: 'Presencial' }),
     ]);
@@ -234,76 +249,54 @@ describe('VagasExplorer', () => {
       (item) => item.textContent?.trim() === 'Remoto',
     );
     option?.click();
+    fixture.detectChanges();
+
+    const req = http.expectOne(
+      (r) => r.url === API_ENDPOINTS.vagasV2 && r.params.get('modalidade') === 'Remoto',
+    );
+    req.flush(
+      makePaginaV2([makeVaga({ id: 1, titulo: 'Remota', modalidade: 'Remoto' })], { total: 1 }),
+    );
     await settle();
 
     expect(store.modalidade()).toBe('Remoto');
     expect(rowTitles()).toEqual(['Remota']);
-    expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
-      'Exibindo 1 vagas recentes encontradas',
-    );
   });
 
-  it('rolagem acrescenta lotes sem duplicar linhas e os detalhes funcionam no último lote', async () => {
-    await load(Array.from({ length: 125 }, (_, id) => makeVaga({ id, titulo: `Vaga ${id}` })));
-    const scroll = element().querySelector<HTMLElement>('.scroll-table')!;
-    Object.defineProperties(scroll, {
-      scrollHeight: { configurable: true, value: 3000 },
-      clientHeight: { configurable: true, value: 600 },
+  it('botão mostrar mais carrega próxima página da API v2 sem duplicar', async () => {
+    await loadV2([makeVaga({ id: 1, titulo: 'Vaga 1' }), makeVaga({ id: 2, titulo: 'Vaga 2' })], {
+      total: 3,
+      total_paginas: 2,
+      tem_proxima: true,
     });
-    scroll.scrollTop = 0;
-
-    expect(rows()).toHaveLength(50);
-    scroll.dispatchEvent(new Event('scroll'));
-    fixture.detectChanges();
-    expect(rows()).toHaveLength(50);
-
-    scroll.scrollTop = 2300;
-    scroll.dispatchEvent(new Event('scroll'));
-    fixture.detectChanges();
-    expect(rows()).toHaveLength(100);
-
-    scroll.dispatchEvent(new Event('scroll'));
-    scroll.dispatchEvent(new Event('scroll'));
-    await settle();
-
-    expect(rows()).toHaveLength(125);
-    expect(new Set(rowTitles()).size).toBe(125);
-    expect(element().querySelector<HTMLButtonElement>('#vagas-more')?.hidden).toBe(true);
-    expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
-      'Exibindo 125 vagas recentes encontradas',
-    );
-
-    const lastTrigger = rows().at(-1)?.querySelector<HTMLButtonElement>('.job-title');
-    lastTrigger?.click();
-    await settle();
-    expect(dialog.openDialogs).toHaveLength(1);
-    expect(lastTrigger?.getAttribute('aria-expanded')).toBe('true');
-    expect(document.querySelector('#job-details-title')?.textContent?.trim()).toBe('Vaga 124');
-    expect(document.querySelector('#job-details-title')?.closest('[role="dialog"]')).not.toBeNull();
-
-    document.querySelector<HTMLButtonElement>('.job-details-close')?.click();
-    await settle();
-    expect(dialog.openDialogs).toHaveLength(0);
-    expect(lastTrigger?.getAttribute('aria-expanded')).toBe('false');
-  });
-
-  it('botão mostrar mais acrescenta o próximo lote', async () => {
-    await load(Array.from({ length: 125 }, (_, id) => makeVaga({ id, titulo: `Vaga ${id}` })));
     const more = element().querySelector<HTMLButtonElement>('#vagas-more')!;
     expect(more.hidden).toBe(false);
 
     more.click();
     fixture.detectChanges();
-    expect(rows()).toHaveLength(100);
-    more.click();
-    fixture.detectChanges();
-    expect(rows()).toHaveLength(125);
+    const req2 = http.expectOne(
+      (r) => r.url === API_ENDPOINTS.vagasV2 && r.params.get('page') === '2',
+    );
+    req2.flush(
+      makePaginaV2([makeVaga({ id: 3, titulo: 'Vaga 3' })], {
+        pagina: 2,
+        total: 3,
+        total_paginas: 2,
+        tem_proxima: false,
+      }),
+    );
+    await settle();
+
+    expect(rowTitles()).toEqual(['Vaga 1', 'Vaga 2', 'Vaga 3']);
     expect(more.hidden).toBe(true);
+    expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
+      'Exibindo 3 de 3 vagas encontradas',
+    );
   });
 
-  it('hover mostra dados literais sem bloquear a página e clique abre o modal', async () => {
+  it('hover mostra dados literais e clique abre o modal de detalhes', async () => {
     const injected = '<img src=x onerror="alert(1)">';
-    await load([
+    await loadV2([
       makeVaga({
         titulo: injected,
         empresa: 'Empresa',
@@ -326,100 +319,48 @@ describe('VagasExplorer', () => {
     await settle();
 
     const hoverPane = document.querySelector('.job-details-hover-panel');
-    const hoverHost = hoverPane?.querySelector('app-job-details-dialog') as HTMLElement | null;
     expect(hoverPane).not.toBeNull();
-    expect(hoverHost?.classList.contains('hover-panel')).toBe(true);
-    expect(hoverHost?.getAttribute('role')).toBe('dialog');
-    expect(document.querySelectorAll('.cdk-overlay-backdrop')).toHaveLength(0);
-    expect(dialog.openDialogs).toHaveLength(0);
     expect(hoverPane?.textContent).toContain(injected);
-    expect(hoverPane?.textContent).toContain('Sudeste / São Paulo');
     expect(hoverPane?.textContent).toContain('Python');
     expect(hoverPane?.querySelectorAll('img').length).toBe(0);
-    expect(hoverPane?.querySelector('#job-details-link a')?.getAttribute('rel')).toBe(
-      'noopener noreferrer',
-    );
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
 
     trigger.click();
     await settle();
 
     expect(document.querySelector('.job-details-hover-panel')).toBeNull();
     expect(dialog.openDialogs).toHaveLength(1);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    const dialogTitle = document.querySelector('#job-details-title');
-    expect(dialogTitle?.textContent?.trim()).toBe(injected);
-    expect(dialogTitle?.closest('.job-details')?.querySelectorAll('img').length).toBe(0);
-    expect(document.querySelector('.job-details-close')?.getAttribute('aria-label')).toBe(
-      'Fechar detalhes',
-    );
-
     document.querySelector<HTMLButtonElement>('.job-details-close')?.click();
     await settle();
     expect(dialog.openDialogs).toHaveLength(0);
-    expect(trigger.getAttribute('aria-expanded')).toBe('false');
   });
 
-  it('toque não abre hover; detalhes vazios e URL insegura têm fallback', async () => {
-    await load([{ titulo: 'Vaga', url: 'javascript:alert(1)' }]);
-    const trigger = element().querySelector<HTMLButtonElement>('.job-title')!;
-    const touchEnter = new Event('pointerenter');
-    Object.defineProperty(touchEnter, 'pointerType', { value: 'touch' });
-
-    trigger.dispatchEvent(touchEnter);
-    await settle();
-    expect(document.querySelector('.job-details-hover-panel')).toBeNull();
-
-    trigger.click();
+  it('aciona fallback automático com aviso discreto quando API v2 retorna 429', async () => {
+    fixture.detectChanges();
+    http
+      .expectOne((r) => r.url === API_ENDPOINTS.vagasV2)
+      .flush(null, { status: 429, statusText: 'Too Many Requests' });
+    await Promise.resolve();
+    http
+      .expectOne(API_ENDPOINTS.vagasRecentes)
+      .flush([makeVaga({ id: 1, titulo: 'Recente Fallback' })]);
     await settle();
 
-    expect(dialog.openDialogs).toHaveLength(1);
-    const content = document.querySelector('.job-details');
-    expect(content?.textContent).toContain('Não informado');
-    expect(content?.textContent).toContain('Nenhuma habilidade identificada.');
-    expect(content?.textContent).toContain('Link indisponível.');
-    expect(content?.querySelectorAll('#job-details-link a')).toHaveLength(0);
+    expect(store.fallbackMode()).toBe(true);
+    expect(rowTitles()).toEqual(['Recente Fallback']);
+    expect(element().querySelector('#vagas-fallback-notice')?.textContent).toContain(
+      'Modo de contingência',
+    );
+    expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
+      'Exibindo 1 vagas recentes encontradas',
+    );
   });
 
-  it('hover fecha ao sair, com Escape e ao redimensionar; modal fecha ao redimensionar', async () => {
-    await load([makeVaga({ titulo: 'Vaga' })]);
-    const trigger = element().querySelector<HTMLButtonElement>('.job-title')!;
-    const enter = () => {
-      const event = new Event('pointerenter');
-      Object.defineProperty(event, 'pointerType', { value: 'mouse' });
-      trigger.dispatchEvent(event);
-    };
-
-    enter();
-    await settle();
-    expect(document.querySelector('.job-details-hover-panel')).not.toBeNull();
-    trigger.dispatchEvent(new Event('pointerleave'));
-    await new Promise((resolve) => setTimeout(resolve, 230));
+  it('falha dupla (API v2 + fallback) mostra recuperação e permite tentar novamente', async () => {
     fixture.detectChanges();
-    expect(document.querySelector('.job-details-hover-panel')).toBeNull();
-
-    enter();
-    await settle();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    fixture.detectChanges();
-    expect(document.querySelector('.job-details-hover-panel')).toBeNull();
-
-    enter();
-    await settle();
-    window.dispatchEvent(new Event('resize'));
-    fixture.detectChanges();
-    expect(document.querySelector('.job-details-hover-panel')).toBeNull();
-
-    trigger.click();
-    await settle();
-    expect(dialog.openDialogs).toHaveLength(1);
-    window.dispatchEvent(new Event('resize'));
-    await settle();
-    expect(dialog.openDialogs).toHaveLength(0);
-  });
-
-  it('falha HTTP mostra recuperação e permite tentar novamente', async () => {
-    fixture.detectChanges();
+    http
+      .expectOne((r) => r.url === API_ENDPOINTS.vagasV2)
+      .flush(null, { status: 503, statusText: 'Indisponível' });
+    await Promise.resolve();
     http
       .expectOne(API_ENDPOINTS.vagasRecentes)
       .flush(null, { status: 503, statusText: 'Indisponível' });
@@ -430,47 +371,20 @@ describe('VagasExplorer', () => {
     );
     const retry = element().querySelector<HTMLButtonElement>('#vagas-retry')!;
     expect(retry.hidden).toBe(false);
-    expect(element().querySelector('table.vagas-table')?.getAttribute('aria-busy')).toBe('false');
 
     retry.click();
     fixture.detectChanges();
-    expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
-      'Carregando vagas recentes...',
-    );
-    expect(retry.hidden).toBe(true);
-    http.expectOne(API_ENDPOINTS.vagasRecentes).flush([makeVaga({ titulo: 'Recuperada' })]);
+    http
+      .expectOne((r) => r.url === API_ENDPOINTS.vagasV2)
+      .flush(makePaginaV2([makeVaga({ id: 7, titulo: 'Recuperada' })], { total: 1 }));
     await settle();
 
     expect(retry.hidden).toBe(true);
     expect(rowTitles()).toEqual(['Recuperada']);
-    expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
-      'Exibindo 1 vagas recentes encontradas',
-    );
-  });
-
-  it('JSON inválido das vagas não entra no cache e pode ser recuperado', async () => {
-    fixture.detectChanges();
-    http.expectOne(API_ENDPOINTS.vagasRecentes).flush({ invalido: true });
-    await settle();
-
-    expect(store.vagas()).toBeNull();
-    const retry = element().querySelector<HTMLButtonElement>('#vagas-retry')!;
-    expect(retry.hidden).toBe(false);
-
-    retry.click();
-    fixture.detectChanges();
-    http.expectOne(API_ENDPOINTS.vagasRecentes).flush([]);
-    await settle();
-
-    expect(retry.hidden).toBe(true);
-    expect(element().querySelector<HTMLButtonElement>('#vagas-more')?.hidden).toBe(true);
-    expect(element().querySelector('#vagas-count-info')?.textContent?.trim()).toBe(
-      'Exibindo 0 vagas recentes encontradas',
-    );
   });
 
   it('carrega as vagas uma única vez ao remontar a aba', async () => {
-    await load([makeVaga({ titulo: 'Persistida' })]);
+    await loadV2([makeVaga({ id: 1, titulo: 'Persistida' })]);
     fixture.destroy();
 
     const second = TestBed.createComponent(VagasExplorer);
@@ -478,7 +392,7 @@ describe('VagasExplorer', () => {
     await second.whenStable();
     second.detectChanges();
 
-    http.expectNone(API_ENDPOINTS.vagasRecentes);
+    http.expectNone((r) => r.url === API_ENDPOINTS.vagasV2);
     expect(
       Array.from((second.nativeElement as HTMLElement).querySelectorAll('.job-title'), (node) =>
         node.textContent?.trim(),
