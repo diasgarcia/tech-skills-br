@@ -362,6 +362,9 @@ jobs:
     permissions:
       contents: read
       deployments: write
+    environment:
+      name: cloudflare-pages
+      url: https://techskills.diasgarcia.com
     steps:
       - name: Baixar actions de verificacao e deploy
         uses: actions/checkout@v7
@@ -376,6 +379,7 @@ jobs:
           github_token: ${{ secrets.SNAPSHOT_REPO_TOKEN || github.token }}
           snapshot_repo: ${{ vars.SNAPSHOT_REPO }}
       - name: Publicar no Cloudflare Pages
+        id: deployment
         if: steps.snapshot.outputs.atual == 'true'
         uses: ./.github/actions/deploy-cloudflare-pages
         with:

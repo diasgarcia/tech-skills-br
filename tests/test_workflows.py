@@ -54,8 +54,8 @@ def test_ci_mantem_apenas_python_312():
 def test_pages_mantem_nome_e_ambiente_originais():
     payload = yaml.safe_load((WORKFLOW_DIR / "deploy_pages.yml").read_text(encoding="utf-8"))
 
-    assert payload["name"] == "Deploy GitHub Pages"
-    assert payload["jobs"]["deploy"]["environment"]["name"] == "github-pages"
+    assert payload["name"] == "Deploy Cloudflare Pages"
+    assert payload["jobs"]["deploy"]["environment"]["name"] == "cloudflare-pages"
 
 
 def test_coleta_diaria_valida_qualidade_e_registra_frescor_antes_da_release():
@@ -130,7 +130,7 @@ def test_pages_nao_mantem_o_banco_bloqueado(workflow, producer_id, deploy_id, st
     assert "environment" not in producer
     assert deploy["needs"] == producer_id
     assert deploy["concurrency"] == {"group": "vagas-pages-deploy", "cancel-in-progress": True}
-    assert deploy["environment"]["name"] == "github-pages"
+    assert deploy["environment"]["name"] == "cloudflare-pages"
     assert producer["outputs"]["snapshot_id"] == f"${{{{ steps.{step_id}.outputs.snapshot_id }}}}"
 
 
@@ -156,7 +156,7 @@ def test_pages_confere_snapshot_antes_de_publicar(workflow, producer_id, deploy_
     assert "jq -er" in action_step["run"]
     assert "^[0-9a-f]{64}$" in action_step["run"]
     assert publication["if"] == "steps.snapshot.outputs.atual == 'true'"
-    assert publication["uses"] == "actions/deploy-pages@v5"
+    assert publication["uses"] == "./.github/actions/deploy-cloudflare-pages"
     assert "continue-on-error" not in guard
     assert "continue-on-error" not in publication
     assert deploy.get("permissions", payload.get("permissions"))["contents"] == "read"
@@ -250,7 +250,7 @@ def test_build_pages_compila_site_angular_e_ci_valida_site():
     steps = action["runs"]["steps"]
     setup_node = next(step for step in steps if step.get("uses") == "actions/setup-node@v7")
     build_step = next(
-        step for step in steps if "npm run build -- --base-href /tech-skills-br/" in step.get("run", "")
+        step for step in steps if "npm run build -- --base-href /" in step.get("run", "")
     )
     pages_step = next(
         step for step in steps if "python scripts/build_pages.py" in step.get("run", "")
