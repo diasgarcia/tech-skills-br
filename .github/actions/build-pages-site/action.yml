@@ -1,4 +1,4 @@
-name: Montar e empacotar artefato do GitHub Pages
+name: Montar e empacotar artefato do Cloudflare Pages
 description: Monta _site com site/, JSONs e graficos SVG (regerando ou preservando os publicados) e envia o artefato do Pages.
 
 inputs:

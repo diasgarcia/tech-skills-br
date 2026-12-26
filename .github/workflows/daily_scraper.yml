@@ -311,7 +311,7 @@ jobs:
           arquivos: docs/relatorios/*.md
           ativo: ${{ env.ATUALIZAR_RESUMOS }}
 
-      - name: Montar e empacotar artefato do GitHub Pages
+      - name: Montar e empacotar artefato do Cloudflare Pages
         id: build_pages
         uses: ./.github/actions/build-pages-site
         with:

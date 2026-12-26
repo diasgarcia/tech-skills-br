@@ -87,7 +87,7 @@ jobs:
           arquivo_corpo: /tmp/corpo_commit.txt
           arquivos: docs/relatorios/*.md
 
-      - name: Montar e empacotar artefato do GitHub Pages
+      - name: Montar e empacotar artefato do Cloudflare Pages
         id: build_pages
         uses: ./.github/actions/build-pages-site
         with:

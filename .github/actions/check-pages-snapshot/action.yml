@@ -1,4 +1,4 @@
-name: Conferir snapshot do GitHub Pages
+name: Conferir snapshot do Cloudflare Pages
 description: Verifica se o snapshot montado ainda coincide com a release latest antes do deploy.
 
 inputs:

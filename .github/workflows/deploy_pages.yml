@@ -61,7 +61,7 @@ jobs:
           echo "snapshot_id=$(sha256sum data/vagas.db | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           python scripts/export_pages_data.py --db data/vagas.db
 
-      - name: Montar e empacotar artefato do GitHub Pages
+      - name: Montar e empacotar artefato do Cloudflare Pages
         id: build_pages
         uses: ./.github/actions/build-pages-site
         with:
