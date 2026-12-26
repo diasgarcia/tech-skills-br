@@ -31,7 +31,9 @@ _CASE_BOUNDARY = r"[A-Za-z0-9#+]"
 _ROTULO_COLADO_RE = re.compile(
     r"(?<=[^\W_])(?=(?:Forma[cç][aã]o|Requisitos|Qualifica[cç][oõ]es|Responsabilidades|"
     r"Benef[ií]cios|Informa[cç][oõ]es adicionais|[Nn]o[cç][oõ]es (?:de|b[aá]sicas de)|"
-    r"Conhecimentos? (?:em|de)|Suporte de|Plataformas? |"
+    r"Conhecimentos?(?: (?:em|de|e )|(?=[A-ZÀ-ÖØ-Þ]))|Habilidades?(?=[A-ZÀ-ÖØ-Þ:])|"
+    r"Profici[eê]ncia |Linguagens? |Diferenciais(?=[A-ZÀ-ÖØ-Þ:])|Desej[aá]vel(?=[A-ZÀ-ÖØ-Þ:])|"
+    r"Suporte de|Plataformas? |"
     r"Ter (?:desenvolvido|experi[eê]ncia))(?=\b|[A-ZÀ-ÖØ-Þ]))"
 )
 _CURSOS_RE = (
@@ -60,8 +62,25 @@ _FIM_FORMACAO_RE = re.compile(
     r"\b(?:conhecimentos?|experi[eê]ncia|viv[eê]ncia|dom[ií]nio|familiaridade|"
     r"habilidades?|no[cç][oõ]es|certifica[cç][oõ]es)"
     r"(?:\s+(?:b[aá]sic[ao]s?|avan[cç]ad[ao]s?|intermedi[aá]ri[ao]s?|"
-    r"pr[eé]via|pr[aá]tica|t[eé]cnic[ao]s?|s[oó]lid[ao]s?))?"
-    r"\s+(?:em|de|com|no|na|nos|nas)\b",
+    r"pr[eé]via|pr[aá]tica|t[eé]cnic[ao]s?|s[oó]lid[ao]s?|comprovad[ao]s?|"
+    r"obrigat[oó]ri[ao]s?|desej[aá]ve(?:l|is)|espec[ií]fic[ao]s?|profissional))*"
+    r"(?:\s*(?::|\b(?:em|de|com|no|na|nos|nas|e\s+ferramentas?|e\s+habilidades?|"
+    r"pacote\s+office|excel|sql|python|windows|linux|android|ingl[eê]s|espanhol)\b)"
+    r"|\s+(?:obrigat[oó]ri[ao]s?|desej[aá]ve(?:l|is)|espec[ií]fic[ao]s?|comprovad[ao]s?|pr[aá]tica|profissional)\b)"
+    r"|\b(?:certificad[oa]s?\s+\w+|certifica[cç][aã]o\s+\w+|profici[eê]ncia\s+em\b|"
+    r"linguagens?\s+de\s+programa[cç][aã]o\b|programa[cç][aã]o\s+em\b|"
+    r"voc[eê]\s+se\s+destaca\b|diferenciais?\s*:?|desej[aá]vel\s*:|"
+    r"foco\s+do\s+est[aá]gio\s*:|pacote\s+office\b|"
+    r"ingl[eê]s\s*(?::|\b(?:b[aá]sico|intermedi[aá]rio|avan[cç]ado|fluente|t[eé]cnico)\b)|"
+    r"espanhol\s*(?::|\b(?:b[aá]sico|intermedi[aá]rio|avan[cç]ado|fluente|t[eé]cnico)\b)|"
+    r"boa\s+comunica[cç][aã]o\b|racioc[ií]nio\s+l[oó]gico\b|cnh\s+categoria\b|"
+    r"ter\s+(?:profundo\s+)?conhecimento\b|"
+    r"habilidades?\s*(?::|(?=[A-ZÀ-ÖØ-Þ])))",
+    re.IGNORECASE,
+)
+_ENCERRAMENTO_CURSOS_RE = re.compile(
+    r"\b(?:ou|e)\s+(?:(?:[aá]reas?|cursos?)\s+)?"
+    r"(?:correlat[ao]s?|a\s*fins|relacionad[ao]s?|equivalentes?|pr[oó]xim[ao]s?|similares?)\b",
     re.IGNORECASE,
 )
 
@@ -337,6 +356,9 @@ class SkillExtractor:
                 next_section = bisect_left(section_starts, start + 1)
                 if next_section < len(section_starts):
                     end = min(end, section_starts[next_section])
+                closing = _ENCERRAMENTO_CURSOS_RE.search(mention[0])
+                if closing:
+                    end = min(end, bisect_left(offsets, mention.start() + closing.end()))
                 technical = _FIM_FORMACAO_RE.search(mention[0])
                 if technical:
                     end = min(end, bisect_left(offsets, mention.start() + technical.start()))

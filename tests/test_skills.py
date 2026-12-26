@@ -366,6 +366,33 @@ def test_reconhece_secao_tecnica_de_gupy_apos_beneficios(ext):
             "Hardware e Windows.",
             {"Hardware", "Windows", "ITIL"},
         ),
+        (
+            "Curso Técnico ou Graduação concluída ou em andamento em (Biologia, Biotecnologia, Biomedicina) "
+            "Boa comunicação Organização Proatividade Pacote Office básico "
+            "Você se destaca, se tiver: Inglês: desejável ao menos o básico.",
+            {"Pacote Office", "Inglês"},
+        ),
+        (
+            "Cursando Inteligência Artificial, Ciência da Computação, Engenharia de Software ou áreas correlatas "
+            "A partir do 4º período Programação em Python e consultas em banco de dados relacional.",
+            {"Python", "Banco de Dados"},
+        ),
+        (
+            "Formação: Superior Completo: Tecnologia da Informação, Matemática, Estatística e áreas a fins "
+            "Conhecimentos Obrigatórios : Instrução SQL Desenvolvimento de processo ETL "
+            "Metodologia ágil (Scrum/Kanban) Inglês Intermediário.",
+            {"SQL", "ETL", "Metodologias Ágeis", "Scrum", "Kanban", "Inglês"},
+        ),
+        (
+            "Formação superior completa em Engenharia, Ciências de Dados ou áreas correlatas"
+            "Proficiência em inglêsLinguagens de programação: Python/SQL",
+            {"Inglês", "Python", "SQL"},
+        ),
+        (
+            "Cursando graduação em um dos seguintes cursos: Ciência da Computação Engenharia de Software "
+            "Sistemas de Informação Conhecimentos desejáveis: Python e Git.",
+            {"Python", "Git"},
+        ),
     ],
 )
 def test_separa_formacao_de_competencias_tecnicas(ext, texto, esperadas):
