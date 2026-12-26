@@ -1,6 +1,6 @@
 # Relatório Consolidado da Base de Vagas (14901 vagas)
 
-- **Data de geração:** 25/12/2026 19:23 (Brasília)
+- **Data de geração:** 25/12/2026 21:55 (Brasília)
 - **Período coberto:** 01/01/2026 até 25/12/2026
 - **Total de vagas consolidadas:** 14901
 - **Vagas novas no dia (25/12/2026, Brasília):** 4
@@ -62,10 +62,10 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Modalidade | Vagas | % | Gráfico |
 |---|---|---|---|
-| Presencial | 10609 | 71.2% | ##############...... |
+| Presencial | 10610 | 71.2% | ##############...... |
 | Híbrido | 2361 | 15.8% | ###................. |
 | Remoto | 1688 | 11.3% | ##.................. |
-| Não informado | 243 | 1.6% | .................... |
+| Não informado | 242 | 1.6% | .................... |
 
 ## Distribuição por Nível de Entrada
 
@@ -95,25 +95,25 @@ Os resultados descrevem os anúncios coletados. As menções identificadas não 
 
 | Posição | Tecnologia | Anúncios com menção identificada |
 |---|---|---|
-| 1 | Gestão de Chamados | 4121 |
-| 2 | Redes de Computadores | 3494 |
-| 3 | Hardware | 3004 |
-| 4 | Inglês | 2824 |
-| 5 | Banco de Dados | 2820 |
-| 6 | Windows | 2622 |
-| 7 | Sistemas Operacionais | 2613 |
-| 8 | Pacote Office | 2532 |
-| 9 | SQL | 2365 |
-| 10 | Python | 1908 |
-| 11 | Excel | 1817 |
-| 12 | Segurança da Informação | 1752 |
-| 13 | Git | 1707 |
-| 14 | Inteligência Artificial | 1673 |
+| 1 | Gestão de Chamados | 4122 |
+| 2 | Redes de Computadores | 3496 |
+| 3 | Hardware | 3005 |
+| 4 | Inglês | 2858 |
+| 5 | Banco de Dados | 2822 |
+| 6 | Windows | 2624 |
+| 7 | Sistemas Operacionais | 2617 |
+| 8 | Pacote Office | 2548 |
+| 9 | SQL | 2370 |
+| 10 | Python | 1913 |
+| 11 | Excel | 1827 |
+| 12 | Segurança da Informação | 1753 |
+| 13 | Git | 1708 |
+| 14 | Inteligência Artificial | 1679 |
 | 15 | Infraestrutura de TI | 1670 |
 | 16 | APIs | 1665 |
 | 17 | Montagem e Manutenção de PCs | 1571 |
-| 18 | Suporte N1/N2 | 1525 |
-| 19 | Linux | 1421 |
+| 18 | Suporte N1/N2 | 1526 |
+| 19 | Linux | 1422 |
 | 20 | Suporte Remoto | 1330 |
 
 ## Top 10 Empresas com Mais Vagas
