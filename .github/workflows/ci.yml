@@ -76,4 +76,4 @@ jobs:
         run: npm test -- --watch=false
 
       - name: Compilar site
-        run: npm run build -- --base-href /tech-skills-br/
+        run: npm run build -- --base-href /

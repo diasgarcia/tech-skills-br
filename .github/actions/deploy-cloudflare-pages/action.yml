@@ -1,0 +1,37 @@
+name: Publicar _site no Cloudflare Pages
+description: Baixa o artefato _site gerado pela rodada e publica no projeto tech-skills-br no Cloudflare Pages.
+
+inputs:
+  cloudflare_api_token:
+    description: Token da API da Cloudflare com permissão Cloudflare Pages Edit
+    required: true
+  cloudflare_account_id:
+    description: Account ID da conta Cloudflare
+    required: true
+  artifact_name:
+    description: Nome do artefato contendo _site
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Baixar artefato _site
+      uses: actions/download-artifact@v4
+      with:
+        name: ${{ inputs.artifact_name }}
+        path: _site
+
+    - name: Garantir projeto no Cloudflare Pages
+      continue-on-error: true
+      uses: cloudflare/wrangler-action@v3
+      with:
+        apiToken: ${{ inputs.cloudflare_api_token }}
+        accountId: ${{ inputs.cloudflare_account_id }}
+        command: pages project create tech-skills-br --production-branch=main
+
+    - name: Publicar no Cloudflare Pages
+      uses: cloudflare/wrangler-action@v3
+      with:
+        apiToken: ${{ inputs.cloudflare_api_token }}
+        accountId: ${{ inputs.cloudflare_account_id }}
+        command: pages deploy _site --project-name=tech-skills-br --branch=main

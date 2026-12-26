@@ -34,9 +34,9 @@ function runtime(options: RuntimeOptions = {}) {
   if (options.stored !== undefined) storage.set(storageKey, options.stored);
   const reload = vi.fn();
   const env: AnalyticsEnvironment = {
-    hostname: options.hostname ?? 'diasgarcia.github.io',
-    pathname: options.pathname ?? '/tech-skills-br/',
-    origin: `https://${options.hostname ?? 'diasgarcia.github.io'}`,
+    hostname: options.hostname ?? 'techskills.diasgarcia.com',
+    pathname: options.pathname ?? '/',
+    origin: `https://${options.hostname ?? 'techskills.diasgarcia.com'}`,
     referrer: 'https://example.test/path?email=private@example.test',
     reload,
   };
@@ -124,10 +124,10 @@ describe('AnalyticsService', () => {
     const settings = config[2] as Record<string, unknown>;
     expect(settings['allow_google_signals']).toBe(false);
     expect(settings['allow_ad_personalization_signals']).toBe(false);
-    expect(settings['page_location']).toBe('https://diasgarcia.github.io/tech-skills-br/');
+    expect(settings['page_location']).toBe('https://techskills.diasgarcia.com/');
     expect(settings['page_referrer']).toBe('https://example.test');
     expect(settings['cookie_prefix']).toBe('tsbr');
-    expect(settings['cookie_path']).toBe('/tech-skills-br/');
+    expect(settings['cookie_path']).toBe('/');
     expect(settings['cookie_update']).toBe(false);
     expect(commands.filter((args) => args[0] === 'config')).toHaveLength(1);
     const event = commands.find((args) => args[0] === 'event');
@@ -185,7 +185,7 @@ describe('AnalyticsService', () => {
     expect(app.reload).toHaveBeenCalledTimes(1);
   });
 
-  it.each([{ hostname: '127.0.0.1' }, { hostname: 'localhost' }, { pathname: '/portfolio/' }])(
+  it.each([{ hostname: '127.0.0.1' }, { hostname: 'localhost' }, { hostname: 'diasgarcia.com' }])(
     'fora do endereço publicado não envia medição nem com aceite salvo (%o)',
     (options) => {
       const app = runtime({ ...options, stored: saved('granted') });
@@ -219,7 +219,7 @@ describe('AnalyticsService', () => {
     expect(
       cookieChanges.every((cookie) => cookie.startsWith('tsbr_') && cookie.includes('Max-Age=0')),
     ).toBe(true);
-    expect(cookieChanges.every((cookie) => cookie.includes('Path=/tech-skills-br/'))).toBe(true);
+    expect(cookieChanges.every((cookie) => cookie.includes('Path=/'))).toBe(true);
   });
 
   it('revogação em outra aba interrompe a medição desta aba', () => {

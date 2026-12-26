@@ -3,11 +3,78 @@
   <head>
     <meta charset="utf-8" />
     <title>Tech Skills Brasil — Mapeamento de Skills &amp; API Pública</title>
+    <meta
+      name="description"
+      content="Observatório aberto que coleta e analisa continuamente vagas de entrada em tecnologia no Brasil — rankings de habilidades, áreas, modalidades, datasets no Kaggle/Hugging Face e API JSON pública (pesquisa PIBIC/CNPq)."
+    />
+    <meta name="author" content="Rafael Dias Garcia" />
+    <meta name="robots" content="index, follow" />
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#0d1117" />
+    <link rel="canonical" href="https://techskills.diasgarcia.com/" />
     <link rel="icon" type="image/svg+xml" href="favicon.svg" />
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tech Skills Brasil" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta
+      property="og:title"
+      content="Tech Skills Brasil — Mapeamento de Skills &amp; API Pública"
+    />
+    <meta
+      property="og:description"
+      content="Dados abertos e atualizados diariamente sobre as habilidades mais pedidas em vagas de tecnologia no Brasil (estágio, trainee e júnior)."
+    />
+    <meta property="og:url" content="https://techskills.diasgarcia.com/" />
+
+    <meta name="twitter:card" content="summary" />
+    <meta
+      name="twitter:title"
+      content="Tech Skills Brasil — Mapeamento de Skills &amp; API Pública"
+    />
+    <meta
+      name="twitter:description"
+      content="Observatório aberto de vagas de tecnologia no Brasil com rankings, datasets públicos e API JSON estática."
+    />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "name": "Tech Skills Brasil",
+            "url": "https://techskills.diasgarcia.com/",
+            "inLanguage": "pt-BR",
+            "author": {
+              "@type": "Person",
+              "name": "Rafael Dias Garcia",
+              "url": "https://diasgarcia.com/"
+            }
+          },
+          {
+            "@type": "Dataset",
+            "name": "Tech Skills Brasil",
+            "description": "Conjunto de dados contínuo sobre habilidades, áreas técnicas, modalidades e senioridades citadas em anúncios de vagas de entrada em tecnologia no Brasil.",
+            "url": "https://techskills.diasgarcia.com/",
+            "isAccessibleForFree": true,
+            "creator": {
+              "@type": "Person",
+              "name": "Rafael Dias Garcia",
+              "url": "https://diasgarcia.com/"
+            },
+            "sameAs": [
+              "https://huggingface.co/datasets/diasgarcia/tech-skills-br",
+              "https://www.kaggle.com/datasets/rafaeldiasgarcia/tech-skills-br",
+              "https://github.com/diasgarcia/tech-skills-br"
+            ]
+          }
+        ]
+      }
+    </script>
+
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

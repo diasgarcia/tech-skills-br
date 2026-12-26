@@ -34,7 +34,7 @@ runs:
       run: |
         cd site
         npm ci
-        npm run build -- --base-href /tech-skills-br/
+        npm run build -- --base-href /
 
     - name: Montar arquivos estaticos e graficos do Pages
       shell: bash
@@ -61,7 +61,10 @@ runs:
           python scripts/export_readme_charts.py --output-dir _site/assets "${CHART_ARGS[@]}"
         else
           for arquivo in vagas-habilidades-30d.svg areas-habilidades.svg skills-presenca-vagas.svg; do
-            if ! curl --fail --silent --show-error --location --retry 3 \
+            if ! curl --fail --silent --show-error --location --retry 2 \
+              "https://techskills.diasgarcia.com/assets/${arquivo}" \
+              --output "_site/assets/${arquivo}" && \
+              ! curl --fail --silent --show-error --location --retry 2 \
               "https://diasgarcia.github.io/tech-skills-br/assets/${arquivo}" \
               --output "_site/assets/${arquivo}"; then
               if [ "$arquivo" != "skills-presenca-vagas.svg" ]; then
@@ -76,7 +79,9 @@ runs:
           done
         fi
 
-    - name: Enviar artefato do GitHub Pages (_site)
-      uses: actions/upload-pages-artifact@v5
+    - name: Enviar artefato do Cloudflare Pages (_site)
+      uses: actions/upload-artifact@v4
       with:
+        name: cloudflare-pages-site-${{ github.run_id }}
         path: '_site'
+        retention-days: 1

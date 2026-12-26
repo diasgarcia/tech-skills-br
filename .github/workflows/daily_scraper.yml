@@ -126,8 +126,6 @@ jobs:
 
     permissions:
       contents: write
-      pages: write
-      id-token: write
 
     env:
       GH_TOKEN: ${{ github.token }}
@@ -354,7 +352,7 @@ jobs:
           if-no-files-found: warn
 
   deploy-pages:
-    name: Publicar Dashboard no GitHub Pages
+    name: Publicar Dashboard no Cloudflare Pages
     needs: scrape-and-update
     concurrency:
       group: vagas-pages-deploy
@@ -363,13 +361,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      deployments: write
     steps:
-      - name: Baixar action de verificacao de snapshot
+      - name: Baixar actions de verificacao e deploy
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -381,10 +375,13 @@ jobs:
           snapshot_esperado: ${{ needs.scrape-and-update.outputs.snapshot_id }}
           github_token: ${{ secrets.SNAPSHOT_REPO_TOKEN || github.token }}
           snapshot_repo: ${{ vars.SNAPSHOT_REPO }}
-      - name: Publicar no GitHub Pages
-        id: deployment
+      - name: Publicar no Cloudflare Pages
         if: steps.snapshot.outputs.atual == 'true'
-        uses: actions/deploy-pages@v5
+        uses: ./.github/actions/deploy-cloudflare-pages
+        with:
+          cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          artifact_name: cloudflare-pages-site-${{ github.run_id }}
 
   report-source-errors:
     name: Sinalizar falhas e anomalias das fontes apos as publicacoes

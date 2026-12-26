@@ -35,7 +35,7 @@ describe('ApiDocs', () => {
     }
     expect(element.textContent).toContain('/api/fontes/{slug}.json');
     expect(element.querySelector('pre code')?.textContent).toBe(
-      'curl -s https://diasgarcia.github.io/tech-skills-br/api/modalidades/remoto.json | jq .[0:5]',
+      'curl -s https://techskills.diasgarcia.com/api/modalidades/remoto.json | jq .[0:5]',
     );
   });
 
@@ -64,7 +64,7 @@ describe('ApiDocs', () => {
     await Promise.resolve();
     fixture.detectChanges();
     expect(writeText).toHaveBeenCalledWith(
-      'curl -s https://diasgarcia.github.io/tech-skills-br/api/modalidades/remoto.json | jq .[0:5]',
+      'curl -s https://techskills.diasgarcia.com/api/modalidades/remoto.json | jq .[0:5]',
     );
     expect(curlCopyBtn.textContent?.trim()).toBe('Copiado');
   });

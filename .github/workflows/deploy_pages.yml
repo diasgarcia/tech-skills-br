@@ -1,4 +1,4 @@
-name: Deploy GitHub Pages
+name: Deploy Cloudflare Pages
 
 on:
   push:
@@ -11,6 +11,7 @@ on:
       - 'scripts/export_readme_charts.py'
       - '.github/workflows/deploy_pages.yml'
       - '.github/actions/build-pages-site/**'
+      - '.github/actions/deploy-cloudflare-pages/**'
   workflow_dispatch:
     inputs:
       atualizar_graficos:
@@ -20,8 +21,7 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  deployments: write
 
 jobs:
   build:
@@ -52,9 +52,6 @@ jobs:
         with:
           instalacao: 'none'
 
-      - name: Configurar GitHub Pages
-        uses: actions/configure-pages@v6
-
       - name: Baixar banco da release e exportar JSON do site
         id: snapshot
         run: |
@@ -73,18 +70,15 @@ jobs:
           instalar_matplotlib: 'true'
 
   deploy:
-    name: Publicar site no GitHub Pages
+    name: Publicar site no Cloudflare Pages
     needs: build
     concurrency:
       group: vagas-pages-deploy
       cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Baixar action de verificacao de snapshot
+      - name: Baixar actions de verificacao e deploy
         uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -96,7 +90,10 @@ jobs:
           snapshot_esperado: ${{ needs.build.outputs.snapshot_id }}
           github_token: ${{ secrets.SNAPSHOT_REPO_TOKEN || github.token }}
           snapshot_repo: ${{ vars.SNAPSHOT_REPO }}
-      - name: Publicar no GitHub Pages
-        id: deployment
+      - name: Publicar no Cloudflare Pages
         if: steps.snapshot.outputs.atual == 'true'
-        uses: actions/deploy-pages@v5
+        uses: ./.github/actions/deploy-cloudflare-pages
+        with:
+          cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          artifact_name: cloudflare-pages-site-${{ github.run_id }}

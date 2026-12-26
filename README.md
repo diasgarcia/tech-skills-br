@@ -2,17 +2,17 @@
 
 Dados sobre as habilidades citadas em anúncios de vagas de entrada em tecnologia no Brasil.
 
-[Explorar o painel](https://diasgarcia.github.io/tech-skills-br/) · [Analisar no Kaggle](https://www.kaggle.com/code/rafaeldiasgarcia/tech-skills-brasil-analise-diaria) · [Dataset no Kaggle](https://www.kaggle.com/datasets/rafaeldiasgarcia/tech-skills-br) · [Dataset no Hugging Face](https://huggingface.co/datasets/diasgarcia/tech-skills-br) · [Consultar a metodologia](https://github.com/diasgarcia/tech-skills-br/wiki)
+[Explorar o painel](https://techskills.diasgarcia.com/) · [Analisar no Kaggle](https://www.kaggle.com/code/rafaeldiasgarcia/tech-skills-brasil-analise-diaria) · [Dataset no Kaggle](https://www.kaggle.com/datasets/rafaeldiasgarcia/tech-skills-br) · [Dataset no Hugging Face](https://huggingface.co/datasets/diasgarcia/tech-skills-br) · [Consultar a metodologia](https://github.com/diasgarcia/tech-skills-br/wiki)
 
 O projeto acompanha anúncios de estágio, aprendiz, trainee e nível júnior. A coleta consulta dez portais três vezes por dia. O processo organiza as vagas por área e identifica as habilidades citadas em cada anúncio.
 
 ## Visão atual dos dados
 
-[![Vagas por data de publicação e habilidades distintas dessas vagas nos últimos 30 dias](https://diasgarcia.github.io/tech-skills-br/assets/vagas-habilidades-30d.svg)](https://diasgarcia.github.io/tech-skills-br/)
+[![Vagas por data de publicação e habilidades distintas dessas vagas nos últimos 30 dias](https://techskills.diasgarcia.com/assets/vagas-habilidades-30d.svg)](https://techskills.diasgarcia.com/)
 
-[![Mapa de calor das dez maiores áreas e das quinze habilidades mais citadas](https://diasgarcia.github.io/tech-skills-br/assets/areas-habilidades.svg)](https://www.kaggle.com/code/rafaeldiasgarcia/tech-skills-brasil-analise-diaria)
+[![Mapa de calor das dez maiores áreas e das quinze habilidades mais citadas](https://techskills.diasgarcia.com/assets/areas-habilidades.svg)](https://www.kaggle.com/code/rafaeldiasgarcia/tech-skills-brasil-analise-diaria)
 
-![Presença média por área e quantidade de vagas das vinte habilidades mais citadas](https://diasgarcia.github.io/tech-skills-br/assets/skills-presenca-vagas.svg)
+![Presença média por área e quantidade de vagas das vinte habilidades mais citadas](https://techskills.diasgarcia.com/assets/skills-presenca-vagas.svg)
 
 Os gráficos são gerados com o banco consolidado. Eles mudam automaticamente quando uma área ou habilidade altera sua posição no ranking.
 
@@ -30,11 +30,11 @@ Detalhes sobre fontes, critérios, limitações e decisões estão na [wiki do p
 
 | Recurso | Conteúdo |
 |---|---|
-| [Painel público](https://diasgarcia.github.io/tech-skills-br/) | Visão geral, rankings e exploradores de vagas e áreas |
+| [Painel público](https://techskills.diasgarcia.com/) | Visão geral, rankings e exploradores de vagas e áreas |
 | [Notebook no Kaggle](https://www.kaggle.com/code/rafaeldiasgarcia/tech-skills-brasil-analise-diaria) | Análise atualizada da base |
 | [Dataset no Kaggle](https://www.kaggle.com/datasets/rafaeldiasgarcia/tech-skills-br) | Snapshot derivado em Parquet (sem `description`) para análise e reutilização |
 | [Dataset no Hugging Face](https://huggingface.co/datasets/diasgarcia/tech-skills-br) | Espelho atual em Parquet (sem `description`) e versões fixas para citação |
-| [API JSON](https://diasgarcia.github.io/tech-skills-br/api/resumo.json) | Dados estáticos usados pelo painel |
+| [API JSON](https://techskills.diasgarcia.com/api/resumo.json) | Dados estáticos usados pelo painel |
 | [Relatório consolidado](docs/relatorios/relatorio_banco_consolidado.md) | Resumo textual mais recente |
 
 ## Escopo
