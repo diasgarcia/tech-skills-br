@@ -7,6 +7,10 @@ on:
     paths:
       - 'README.md'
       - 'site/**'
+      - 'api-edge/**'
+      - 'functions/**'
+      - 'migrations/d1/**'
+      - 'wrangler.toml'
       - 'scraper/charts.py'
       - 'scripts/export_readme_charts.py'
       - '.github/workflows/deploy_pages.yml'
@@ -59,7 +63,7 @@ jobs:
           SNAPSHOT_REPO_TARGET="${SNAPSHOT_REPO:-$GITHUB_REPOSITORY}"
           GH_TOKEN="${SNAPSHOT_REPO_TOKEN:-$GH_TOKEN}" gh release download latest --repo "$SNAPSHOT_REPO_TARGET" --pattern 'vagas.db' --dir data --clobber
           echo "snapshot_id=$(sha256sum data/vagas.db | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
-          python scripts/export_pages_data.py --db data/vagas.db
+          python scripts/export_pages_data.py --db data/vagas.db --perfil hibrido
 
       - name: Montar e empacotar artefato do GitHub Pages
         id: build_pages
@@ -68,6 +72,7 @@ jobs:
           atualizar_graficos: ${{ inputs.atualizar_graficos && 'true' || 'false' }}
           db: data/vagas.db
           instalar_matplotlib: 'true'
+          perfil: hibrido
 
   deploy:
     name: Publicar site no Cloudflare Pages

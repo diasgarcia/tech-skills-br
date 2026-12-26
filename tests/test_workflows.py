@@ -292,3 +292,58 @@ def test_workflows_protegem_corpus_bruto_com_repo_privado_e_artefatos_sem_texto(
     assert "coleta-bruta.tar.gz.enc" in daily
     assert "seed/vagas.csv" not in daily
     assert "path: data/\n" not in enrich
+
+
+def test_ci_valida_api_edge_com_lint_typecheck_e_cobertura():
+    ci = yaml.safe_load((WORKFLOW_DIR / "ci.yml").read_text(encoding="utf-8"))
+    api_job = ci["jobs"]["api"]
+    api_runs = "\n".join(step.get("run", "") for step in api_job["steps"])
+
+    assert api_job["defaults"]["run"]["working-directory"] == "api-edge"
+    assert any(step.get("uses") == "actions/setup-node@v7" for step in api_job["steps"])
+    for command in (
+        "npm ci",
+        "npm run lint",
+        "npm run format:check",
+        "npm run typecheck",
+        "npm run test:coverage",
+    ):
+        assert command in api_runs
+
+
+def test_pages_empacota_worker_edge_e_sincroniza_d1_como_replica_nao_bloqueante():
+    build_action = yaml.safe_load(
+        (ACTIONS_DIR / "build-pages-site" / "action.yml").read_text(encoding="utf-8")
+    )
+    build_runs = "\n".join(step.get("run", "") for step in build_action["runs"]["steps"])
+    assert "wrangler pages functions build functions" in build_runs
+    assert "--outdir _site/_worker.js" in build_runs
+    assert "--output-routes-path _site/_routes.json" in build_runs
+
+    sync_action = yaml.safe_load(
+        (ACTIONS_DIR / "sync-cloudflare-d1" / "action.yml").read_text(encoding="utf-8")
+    )
+    sync_runs = "\n".join(step.get("run", "") for step in sync_action["runs"]["steps"])
+    assert "wrangler d1 migrations apply tech-skills-br-db --remote" in sync_runs
+    assert "python scripts/sync_d1.py" in sync_runs
+
+    daily = yaml.safe_load((WORKFLOW_DIR / "daily_scraper.yml").read_text(encoding="utf-8"))
+    daily_steps = daily["jobs"]["scrape-and-update"]["steps"]
+    daily_d1 = next(step for step in daily_steps if step.get("id") == "cloudflare_d1")
+    assert daily_d1["uses"] == "./.github/actions/sync-cloudflare-d1"
+    assert daily_d1["continue-on-error"] is True
+    assert "vars.CLOUDFLARE_D1_DATABASE_ID != ''" in daily_d1["if"]
+
+    enrich = yaml.safe_load((WORKFLOW_DIR / "enrich_manual.yml").read_text(encoding="utf-8"))
+    enrich_steps = enrich["jobs"]["enrich"]["steps"]
+    enrich_d1 = next(step for step in enrich_steps if step.get("id") == "cloudflare_d1")
+    assert enrich_d1["uses"] == "./.github/actions/sync-cloudflare-d1"
+    assert enrich_d1["continue-on-error"] is True
+
+    deploy_pages = yaml.safe_load((WORKFLOW_DIR / "deploy_pages.yml").read_text(encoding="utf-8"))
+    triggers = deploy_pages.get("on") or deploy_pages.get(True)
+    push_paths = triggers["push"]["paths"]
+    assert "api-edge/**" in push_paths
+    assert "functions/**" in push_paths
+    assert "migrations/d1/**" in push_paths
+

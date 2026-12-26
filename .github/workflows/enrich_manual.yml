@@ -66,12 +66,24 @@ jobs:
         run: |
           python scripts/export_seed.py
           python scripts/report_db.py
-          python scripts/export_pages_data.py
+          python scripts/export_pages_data.py --perfil hibrido
           python scripts/resumo_commit.py \
             --summary-json data/enrich-outras.json \
             --summary-json data/enrich-linkedin.json > /tmp/corpo_commit.txt
           python scripts/release_snapshot.py publish --allow-legacy
           echo "snapshot_id=$(jq -er '.parent_sha256' data/snapshot-base.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Sincronizar base derivada no Cloudflare D1
+        id: cloudflare_d1
+        if: vars.CLOUDFLARE_D1_DATABASE_ID != ''
+        continue-on-error: true
+        uses: ./.github/actions/sync-cloudflare-d1
+        with:
+          cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare_d1_database_id: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+          db: data/vagas.db
+          snapshot_sha256: ${{ steps.snapshot.outputs.snapshot_id }}
 
       - name: Preparar titulo do commit
         id: commit_title
@@ -92,6 +104,7 @@ jobs:
         uses: ./.github/actions/build-pages-site
         with:
           atualizar_graficos: 'true'
+          perfil: hibrido
 
       - name: Gerar resumo do enriquecimento
         if: always()

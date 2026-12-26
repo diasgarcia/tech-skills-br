@@ -18,6 +18,10 @@ inputs:
     description: "'true' para instalar matplotlib sob demanda (usado no deploy sem requirements.txt)"
     required: false
     default: 'false'
+  perfil:
+    description: "Perfil dos JSONs estaticos ('completo' ou 'hibrido')"
+    required: false
+    default: 'completo'
 
 runs:
   using: composite
@@ -43,8 +47,9 @@ runs:
         DIA_GRAFICO: ${{ inputs.dia }}
         DB_GRAFICO: ${{ inputs.db }}
         INSTALAR_MATPLOTLIB: ${{ inputs.instalar_matplotlib }}
+        PERFIL_PAGES: ${{ inputs.perfil }}
       run: |
-        python scripts/build_pages.py
+        python scripts/build_pages.py --perfil "$PERFIL_PAGES"
 
         CHART_ARGS=()
         if [ -n "$DB_GRAFICO" ]; then
@@ -78,6 +83,17 @@ runs:
             fi
           done
         fi
+
+    - name: Empacotar API Edge (_worker.js e _routes.json) no artefato _site
+      shell: bash
+      run: |
+        if [ ! -x api-edge/node_modules/.bin/wrangler ]; then
+          npm ci --prefix api-edge
+        fi
+        ./api-edge/node_modules/.bin/wrangler pages functions build functions \
+          --outdir _site/_worker.js \
+          --output-routes-path _site/_routes.json \
+          --compatibility-date=2026-01-01
 
     - name: Enviar artefato do Cloudflare Pages (_site)
       uses: actions/upload-artifact@v7

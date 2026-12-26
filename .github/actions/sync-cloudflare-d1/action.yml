@@ -1,0 +1,68 @@
+name: Sincronizar base derivada no Cloudflare D1
+description: Aplica migrations D1 pendentes e sincroniza incrementalmente as 15 colunas derivadas (sem description) a partir do SQLite local.
+
+inputs:
+  cloudflare_api_token:
+    description: Token da API Cloudflare com permissao D1 Edit
+    required: true
+  cloudflare_account_id:
+    description: Account ID da conta Cloudflare
+    required: true
+  cloudflare_d1_database_id:
+    description: ID do banco Cloudflare D1 (tech-skills-br-db)
+    required: true
+  db:
+    description: Caminho do banco SQLite local
+    required: false
+    default: 'data/vagas.db'
+  snapshot_sha256:
+    description: Hash SHA-256 do snapshot de origem (opcional)
+    required: false
+    default: ''
+  modo_full:
+    description: "'true' para forcar reenvio completo; 'false' para sync incremental"
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Configurar Node.js (Wrangler D1)
+      uses: actions/setup-node@v7
+      with:
+        node-version-file: site/.nvmrc
+        cache: npm
+        cache-dependency-path: api-edge/package-lock.json
+
+    - name: Aplicar migrations pendentes no Cloudflare D1
+      shell: bash
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare_api_token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare_account_id }}
+        CLOUDFLARE_D1_DATABASE_ID: ${{ inputs.cloudflare_d1_database_id }}
+      run: |
+        if [ ! -x api-edge/node_modules/.bin/wrangler ]; then
+          npm ci --prefix api-edge
+        fi
+        WRANGLER_TMP="$RUNNER_TEMP/wrangler-d1.toml"
+        sed "s|database_id = \".*\"|database_id = \"${CLOUDFLARE_D1_DATABASE_ID}\"|" wrangler.toml > "$WRANGLER_TMP"
+        ./api-edge/node_modules/.bin/wrangler d1 migrations apply tech-skills-br-db --remote --config "$WRANGLER_TMP"
+
+    - name: Sincronizar vagas derivadas no Cloudflare D1
+      shell: bash
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare_api_token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.cloudflare_account_id }}
+        CLOUDFLARE_D1_DATABASE_ID: ${{ inputs.cloudflare_d1_database_id }}
+        DB_PATH: ${{ inputs.db }}
+        SNAPSHOT_SHA256: ${{ inputs.snapshot_sha256 }}
+        MODO_FULL: ${{ inputs.modo_full }}
+      run: |
+        SYNC_ARGS=(--db "$DB_PATH")
+        if [ "$MODO_FULL" = "true" ]; then
+          SYNC_ARGS+=(--full)
+        fi
+        if [ -n "$SNAPSHOT_SHA256" ]; then
+          SYNC_ARGS+=(--snapshot-sha256 "$SNAPSHOT_SHA256")
+        fi
+        python scripts/sync_d1.py "${SYNC_ARGS[@]}"

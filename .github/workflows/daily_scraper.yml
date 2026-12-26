@@ -241,7 +241,7 @@ jobs:
           if [ "$ATUALIZAR_RESUMOS" = "1" ]; then
             python scripts/report_db.py --dia "$DIA_RESUMO"
           fi
-          python scripts/export_pages_data.py
+          python scripts/export_pages_data.py --perfil hibrido
           python scripts/resumo_commit.py \
             --dia "$DIA_RESUMO" \
             --brutas "$BRUTAS" --elegiveis "$ELEGIVEIS" \
@@ -277,6 +277,18 @@ jobs:
         run: |
           python -m pip install -e '.[publish]'
           python scripts/export_kaggle.py --publish-only
+
+      - name: Sincronizar base derivada no Cloudflare D1
+        id: cloudflare_d1
+        if: steps.consolidation.outputs.mudou == '1' && vars.CLOUDFLARE_D1_DATABASE_ID != ''
+        continue-on-error: true
+        uses: ./.github/actions/sync-cloudflare-d1
+        with:
+          cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          cloudflare_account_id: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          cloudflare_d1_database_id: ${{ vars.CLOUDFLARE_D1_DATABASE_ID }}
+          db: data/vagas.db
+          snapshot_sha256: ${{ steps.consolidation.outputs.snapshot_id }}
 
       - name: Registrar aviso em caso de falha nas replicas
         if: steps.export_parquet.outcome == 'failure' || steps.huggingface.outcome == 'failure' || steps.kaggle.outcome == 'failure'
@@ -317,6 +329,7 @@ jobs:
         with:
           atualizar_graficos: ${{ env.ATUALIZAR_RESUMOS == '1' && 'true' || 'false' }}
           dia: ${{ env.DIA_RESUMO }}
+          perfil: hibrido
 
       - name: Gerar resumo consolidado da rodada
         if: always()

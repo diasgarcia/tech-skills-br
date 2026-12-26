@@ -1,6 +1,6 @@
 # Organização do código
 
-O projeto usa funções para regras e transformações. Classes encapsulam conexões, clientes e estado de execução. Não há uma API HTTP neste repositório: `storage/` contém persistência SQLite; `site/` contém o painel Angular (standalone, signals, `OnPush` e Angular Material) que consome os JSON publicados em `/api/*.json`.
+O projeto usa funções para regras e transformações no pipeline Python e arquitetura em camadas na API Edge TypeScript. `storage/` contém persistência SQLite (fonte de verdade privada); `api-edge/` + `functions/api/v2/` expõem a API pública v2 (Hono + Zod OpenAPI + Swagger UI) sobre Cloudflare D1 (apenas 15 colunas derivadas, sem `description`); `site/` contém o painel Angular (standalone, signals, `OnPush` e Angular Material) que opera em modelo híbrido: consome os JSONs agregados estáticos da CDN (`/api/resumo.json`, `/api/areas.json`, `/api/tecnologias.json`) e consulta `/api/v2/vagas` no D1 com fallback automático para `/api/vagas-recentes.json`.
 
 | Responsabilidade | Local |
 | --- | --- |
@@ -18,6 +18,8 @@ O projeto usa funções para regras e transformações. Classes encapsulam conex
 | Estados internos de enriquecimento | `storage/enrichment_state.py` |
 | Validação e entrega de snapshots | `storage/snapshots.py`, `scripts/release_snapshot.py` |
 | Exportação e publicação do Parquet | `scripts/export_kaggle.py` |
+| Sync incremental derivado para Cloudflare D1 | `scripts/sync_d1.py`, `migrations/d1/`, `wrangler.toml` |
+| API Edge v2 (Hono, OpenAPI/Swagger, camadas) | `api-edge/`, `functions/api/v2/[[route]].ts` |
 | Dados do site, relatório e gráficos | `scripts/export_pages_data.py`, `scripts/report_db.py`, `scripts/export_readme_charts.py` |
 | Interface Angular e montagem do Pages | `site/`, `scripts/build_pages.py` (copia `site/dist/tech-skills-br/browser`) |
 
@@ -163,7 +165,7 @@ O manifesto relaciona o hash da base anterior aos hashes do DB e CSV preparados.
 
 Os jobs que atualizam o banco, replicam o snapshot ou montam o site usam o grupo `vagas-snapshot-latest`, sem cancelar a execução ativa. A publicação no Pages usa outro grupo, `vagas-pages-deploy`, compartilhado pelos três workflows que publicam o site. Um novo deploy cancela o deploy anterior, sem cancelar a coleta, o enriquecimento ou a atualização do banco. Assim, uma espera no ambiente do Pages não mantém o banco bloqueado. Antes do deploy, o job compara o hash do artefato com o snapshot da release e ignora um artefato antigo se a base já mudou. Os grupos não são filas duráveis de todas as solicitações: o GitHub pode substituir uma execução pendente. Publicações locais precisam ser coordenadas separadamente.
 
-A release `latest` com o corpus bruto (`vagas.db`, `vagas.csv` e `snapshot.json`) é mantida no repositório privado configurado em `SNAPSHOT_REPO` (autenticado via `SNAPSHOT_REPO_TOKEN`) e publicada antes das réplicas derivadas. A exportação gera um único Parquet derivado (15 colunas, sem `description`) para o Kaggle e o Hugging Face. Os dois envios são independentes. Cada um confirma a revisão publicada pelo SHA-256 do arquivo. O workflow **Publicar Snapshot no Kaggle e Hugging Face** permite repetir a entrega sem coleta. Os CSVs transferidos entre os jobs da coleta diária são empacotados e criptografados antes do upload de artefato temporário.
+A release `latest` com o corpus bruto (`vagas.db`, `vagas.csv` e `snapshot.json`) é mantida no repositório privado configurado em `SNAPSHOT_REPO` (autenticado via `SNAPSHOT_REPO_TOKEN`) e publicada antes das réplicas derivadas. A exportação gera um único Parquet derivado (15 colunas, sem `description`) para o Kaggle e o Hugging Face e sincroniza incrementalmente as mesmas 15 colunas derivadas (sem `description`) no banco Cloudflare D1 (`tech-skills-br-db`) via `.github/actions/sync-cloudflare-d1`. Os envios para réplicas são independentes (`continue-on-error: true`), sem bloquear a atualização do snapshot ou do site. Cada publicação Parquet confirma a revisão pelo SHA-256 do arquivo. O workflow **Publicar Snapshot no Kaggle e Hugging Face** permite repetir a entrega sem coleta. Os CSVs transferidos entre os jobs da coleta diária são empacotados e criptografados antes do upload de artefato temporário.
 
 O Hugging Face usa a variável `HF_REPO_ID` no formato `usuário/dataset` e o secret `HF_TOKEN` com acesso de escrita ao dataset. Nas três rodadas, a rotina usa Git LFS, verifica se o snapshot ainda é o atual (no repositório privado `SNAPSHOT_REPO`) e substitui o único commit da branch `main` com `--force-with-lease`. As versões citáveis usam tags fixas. A opção `hugging-face-v2026.10.27` publica a tag de 10.099 vagas a partir do `vagas.parquet` derivado (15 colunas, sem `description`) da release pública `v2026.10.27`. O corpus bruto completo (`vagas.db`) permanece sob acesso controlado mediante solicitação acadêmica e assinatura de NDA (`272207@unifio.edu.br`).
 
@@ -216,35 +218,25 @@ de trabalho para Brasil nem define modalidade remota.
 
 O frontend Angular interpola os dados dos anúncios como texto (sem `innerHTML`) e aceita apenas links HTTP(S) via `safeExternalUrl` + sanitização do Angular. A estrutura segue features standalone (`core/`, `shared/`, `layout/`, `features/`), estado com signals, `OnPush`, `@if`/`@for`/`@defer` por aba e Angular Material (sem Router, abas por signal). O build usa `site/public/api/` para os JSON gerados e `site/dist/tech-skills-br/browser` como saída. Os testes de componentes/serviços usam Vitest (TestBed/jsdom); a conferência visual é feita em navegador real.
 
-### Detalhes dos anúncios
+### Detalhes dos anúncios e API v2 (híbrido com fallback)
 
-O explorador carrega `api/vagas-recentes.json` apenas ao abrir a aba pela
-primeira vez. Os dados ficam em memória até recarregar a página. Uma falha
-oferece nova tentativa na própria aba, sem bloquear os rankings e resumos.
+O painel opera em modelo híbrido (`--perfil hibrido` em `scripts/export_pages_data.py` e
+`scripts/build_pages.py`, preservando `--perfil completo` para compatibilidade):
 
-O exportador gera esse arquivo em cada montagem do site. O recorte usa a
-data de publicação: inclui o dia da geração em Brasília e os 29 dias
-anteriores. Anúncios sem data ou com data futura ficam fora desse arquivo.
-`api/vagas.json` mantém a base completa no mesmo endereço, com os mesmos
-campos. Ambos ordenam por publicação decrescente, depois por ID decrescente;
-datas ausentes ficam no fim da base completa. Cada arquivo contém uma lista
-de objetos, sem parâmetros nem paginação no servidor.
+- **CDN estática (0 leituras no D1):** `api/resumo.json`, `api/areas.json` e `api/tecnologias.json` alimentam as abas **Resumo**, **Skills** e **Áreas**; `api/vagas-recentes.json` (janela móvel dos últimos 30 dias em Brasília) permanece publicado como contingência.
+- **API Edge v2 (`/api/v2/*` em Cloudflare Pages Functions + D1):** empacotada em `_site/_worker.js` com `_routes.json` restrito a `/api/v2/*`. Expõe `GET /api/v2/vagas` (paginação server-side, busca textual FTS5 e filtros combinados em toda a base histórica), `GET /api/v2/vagas/{id}`, `GET /api/v2/filtros`, `GET /api/v2/health`, `GET /api/v2/openapi.json` e Swagger UI em `/api/v2/docs`.
+- **Fallback automático:** o explorador consulta `api/v2/vagas` (com debounce de 300 ms na busca textual) apenas ao abrir a aba pela primeira vez; se a API v2 retornar erro (`429`, `5xx`, indisponibilidade ou ambiente local sem Worker), o `VagasStore` recai automaticamente para `api/vagas-recentes.json` + filtro em memória e exibe aviso discreto de modo de contingência. Uma falha em ambos oferece nova tentativa na própria aba, sem bloquear os rankings e resumos.
 
-A busca combina termos com AND e considera título, empresa, área, habilidades,
-modalidade, fonte e dados geográficos. Ela consulta todo o recorte recente.
-A tabela monta 50 linhas por vez e acrescenta outro lote ao se aproximar do
-fim da rolagem. O botão “Mostrar mais vagas” também permite avançar pelo
-teclado. Mudar um filtro reinicia as linhas e a rolagem; a contagem informa
-todos os resultados encontrados.
+A tabela carrega 50 linhas por página e acrescenta a página seguinte ao se aproximar do
+fim da rolagem ou pelo botão “Mostrar mais vagas”. Mudar um filtro reinicia as linhas e a rolagem.
 
 Um único `dialog` apresenta os dados da vaga. No computador, o hover abre um
 painel sem X, posicionado sem cobrir o título. Clique, teclado ou toque abrem
-um modal com X, Escape e fechamento pelo fundo. Os dados já estão no JSON;
+um modal com X, Escape e fechamento pelo fundo. Os dados já vêm na resposta da listagem;
 abrir os detalhes não faz uma consulta ao portal.
 
-O painel mostra metadados, habilidades e link de origem, não a descrição
-completa. A seta de link direto permanece na última coluna, depois de
-Local / Mod., inclusive no celular.
+O painel mostra metadados derivados, habilidades e link de origem, nunca o texto bruto da descrição.
+A seta de link direto permanece na última coluna, depois de Local / Mod., inclusive no celular.
 
 ### Gráficos e percentuais
 
