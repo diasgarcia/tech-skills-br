@@ -1,0 +1,11 @@
+name = "tech-skills-br"
+compatibility_date = "2026-01-01"
+pages_build_output_dir = "_site"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "tech-skills-br-db"
+# Substituir pelo ID real apos executar `wrangler d1 create tech-skills-br-db`
+# (no GitHub Actions, `.github/actions/sync-cloudflare-d1` usa CLOUDFLARE_D1_DATABASE_ID).
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations/d1"

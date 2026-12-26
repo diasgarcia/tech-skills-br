@@ -57,5 +57,11 @@ PLANO*.md
 /kaggle/
 /_site/
 
+# API Edge / Cloudflare Wrangler
+api-edge/node_modules/
+api-edge/coverage/
+api-edge/dist/
+.wrangler/
+
 !.env.example
 
