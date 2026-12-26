@@ -79,7 +79,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: cloudflare-pages
-      url: https://techskills.diasgarcia.com
+      url: https://techskillsbr.diasgarcia.com
     steps:
       - name: Baixar actions de verificacao e deploy
         uses: actions/checkout@v7

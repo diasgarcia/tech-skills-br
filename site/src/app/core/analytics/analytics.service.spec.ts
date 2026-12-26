@@ -34,9 +34,9 @@ function runtime(options: RuntimeOptions = {}) {
   if (options.stored !== undefined) storage.set(storageKey, options.stored);
   const reload = vi.fn();
   const env: AnalyticsEnvironment = {
-    hostname: options.hostname ?? 'techskills.diasgarcia.com',
+    hostname: options.hostname ?? 'techskillsbr.diasgarcia.com',
     pathname: options.pathname ?? '/',
-    origin: `https://${options.hostname ?? 'techskills.diasgarcia.com'}`,
+    origin: `https://${options.hostname ?? 'techskillsbr.diasgarcia.com'}`,
     referrer: 'https://example.test/path?email=private@example.test',
     reload,
   };
@@ -124,7 +124,7 @@ describe('AnalyticsService', () => {
     const settings = config[2] as Record<string, unknown>;
     expect(settings['allow_google_signals']).toBe(false);
     expect(settings['allow_ad_personalization_signals']).toBe(false);
-    expect(settings['page_location']).toBe('https://techskills.diasgarcia.com/');
+    expect(settings['page_location']).toBe('https://techskillsbr.diasgarcia.com/');
     expect(settings['page_referrer']).toBe('https://example.test');
     expect(settings['cookie_prefix']).toBe('tsbr');
     expect(settings['cookie_path']).toBe('/');

@@ -21,7 +21,7 @@ export class ApiDocs {
   protected readonly trackByEndpoint = (_: number, row: ApiEndpoint) => row.href;
   protected readonly copiedKey = signal<string | null>(null);
   protected readonly curlCommand =
-    'curl -s https://techskills.diasgarcia.com/api/modalidades/remoto.json | jq .[0:5]';
+    'curl -s https://techskillsbr.diasgarcia.com/api/modalidades/remoto.json | jq .[0:5]';
 
   protected readonly endpoints: readonly ApiEndpoint[] = [
     {

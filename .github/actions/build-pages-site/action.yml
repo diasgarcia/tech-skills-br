@@ -62,7 +62,7 @@ runs:
         else
           for arquivo in vagas-habilidades-30d.svg areas-habilidades.svg skills-presenca-vagas.svg; do
             if ! curl --fail --silent --show-error --location --retry 2 \
-              "https://techskills.diasgarcia.com/assets/${arquivo}" \
+              "https://techskillsbr.diasgarcia.com/assets/${arquivo}" \
               --output "_site/assets/${arquivo}" && \
               ! curl --fail --silent --show-error --location --retry 2 \
               "https://diasgarcia.github.io/tech-skills-br/assets/${arquivo}" \

@@ -13,7 +13,7 @@ export const ANALYTICS_CONFIG = {
   consentDurationMs: 180 * 24 * 60 * 60 * 1000,
   cookiePrefix: 'tsbr',
   sitePath: '/',
-  siteHostname: 'techskills.diasgarcia.com',
+  siteHostname: 'techskillsbr.diasgarcia.com',
 } as const;
 
 export const ANALYTICS_TABS = ['resumo', 'skills', 'areas', 'vagas', 'api', 'sobre'] as const;

@@ -21,9 +21,9 @@ describe('ConsentDialog', () => {
     });
     const production = options.production ?? false;
     const env: AnalyticsEnvironment = {
-      hostname: production ? 'techskills.diasgarcia.com' : 'localhost',
+      hostname: production ? 'techskillsbr.diasgarcia.com' : 'localhost',
       pathname: '/',
-      origin: production ? 'https://techskills.diasgarcia.com' : 'http://localhost',
+      origin: production ? 'https://techskillsbr.diasgarcia.com' : 'http://localhost',
       referrer: '',
       reload: vi.fn(),
     };
