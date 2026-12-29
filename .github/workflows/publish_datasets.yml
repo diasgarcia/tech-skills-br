@@ -12,7 +12,6 @@ on:
           - kaggle
           - hugging-face
           - hugging-face-v2026.10.27
-          - hugging-face-v2026.12.29
 
 concurrency:
   group: ${{ startsWith(inputs.destino, 'hugging-face-v') && format('vagas-hf-{0}', inputs.destino) || 'vagas-snapshot-latest' }}
@@ -108,37 +107,3 @@ jobs:
           PY
           python scripts/publish_huggingface.py "$RUNNER_TEMP/release-2026-10-27/vagas.parquet" \
             --tag v2026.10.27 --replace-tag --card "$RUNNER_TEMP/release-2026-10-27/README.md"
-
-      - name: Preservar a release de 15 mil vagas no Hugging Face
-        if: inputs.destino == 'hugging-face-v2026.12.29'
-        timeout-minutes: 10
-        env:
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
-          HF_REPO_ID: ${{ vars.HF_REPO_ID }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/release-2026-12-29"
-          gh release download v2026.12.29 --repo "$GITHUB_REPOSITORY" \
-            --pattern vagas.parquet --dir "$RUNNER_TEMP/release-2026-12-29" --clobber
-          python - <<'PY'
-          from pathlib import Path
-          import os
-          from storage.snapshots import sha256
-          from scripts.publish_huggingface import DATASET_CARD
-
-          archive = Path(os.environ["RUNNER_TEMP"]) / "release-2026-12-29"
-          parquet = archive / "vagas.parquet"
-          digest = sha256(parquet)
-          if digest != "cc0ac397e02a3245563df6fcf9ab7445d961d9bd19a7e00a9eee7bd7e91caf27":
-              raise SystemExit(f"O Parquet da release v2026.12.29 difere do arquivo derivado validado: {digest}")
-          card = DATASET_CARD + (
-              "\n## Snapshot v2026.12.29\n\n"
-              "Este snapshot contém 15.041 vagas publicadas entre 01/01/2026 e 29/12/2026 "
-              "(15 colunas derivadas, sem o texto bruto `description`), utilizado no relatório parcial PIBIC/CNPq.\n\n"
-              "- [Release no GitHub](https://github.com/diasgarcia/tech-skills-br/releases/tag/v2026.12.29)\n"
-              "- [Versão 409 no Kaggle (DOI 10.34740/KAGGLE/DSV/25390919)](https://www.kaggle.com/dsv/25390919)\n"
-              f"- SHA-256 do Parquet: `{digest}`\n"
-          )
-          (archive / "README.md").write_text(card, encoding="utf-8")
-          PY
-          python scripts/publish_huggingface.py "$RUNNER_TEMP/release-2026-12-29/vagas.parquet" \
-            --tag v2026.12.29 --replace-tag --card "$RUNNER_TEMP/release-2026-12-29/README.md"
