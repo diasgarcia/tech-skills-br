@@ -166,7 +166,7 @@ def test_publicacao_datasets_continua_coordenada_com_o_banco():
     payload = yaml.safe_load((WORKFLOW_DIR / "publish_datasets.yml").read_text(encoding="utf-8"))
 
     assert payload["concurrency"]["group"] == (
-        "${{ inputs.destino == 'hugging-face-v2026.10.27' && 'vagas-hf-v2026.10.27' || 'vagas-snapshot-latest' }}"
+        "${{ startsWith(inputs.destino, 'hugging-face-v') && format('vagas-hf-{0}', inputs.destino) || 'vagas-snapshot-latest' }}"
     )
     assert payload["concurrency"]["cancel-in-progress"] is False
 
