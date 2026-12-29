@@ -679,7 +679,7 @@ def test_api_rest_nao_implica_registro_de_api_generica(ext, texto, esperadas):
         ("Node, JS e React Native.", {"Node.js", "JavaScript", "React Native"}),
         ("Desenvolver pipelines de dados com contêineres.", set()),
         ("Criar usuário e fazer triagem de chamados.", {"IAM", "Gestão de Chamados"}),
-        ("Conhecer Microsoft 365, Outlook, Teams e OneDrive.", {"Office 365", "Microsoft Teams", "OneDrive"}),
+        ("Conhecer Microsoft 365, Outlook, Teams e OneDrive.", {"Office 365", "Outlook", "Microsoft Teams", "OneDrive"}),
         ("Experiência com equipes e cross-functional teams.", set()),
         ("Atendimento de segundo nível e manutenção preventiva em desktops.", {
             "Suporte N1/N2", "Montagem e Manutenção de PCs", "Manutenção Preventiva",
@@ -930,3 +930,35 @@ def test_regras_contextuais_permanecem_apos_separacao(ext):
 
     assert {"TOTVS RM", "VBA"} <= found
     assert {"SSL/TLS", "SOC", "TOTVS", "Visual Basic"}.isdisjoint(found)
+
+
+def test_correcoes_fp_e_novas_tecnologias_da_auditoria_15k(ext):
+    texto_fp = (
+        "Empresa Servicon.Net. With solid programming experience and Solid professional knowledge. "
+        "Atuar com Microsoft Copilot, Copilot Studio, UI Policies, UI Actions, Context API e PySpark API. "
+        "Curso técnico completo em Informática, Eletrônica ou Eletrotécnica. "
+        "Ensino superior completo ou em andamento nos cursos de Tecnologia (engenharia de software, ciência da computação). "
+        "Mantidos nos bancos de dados para consideração em futuros processos seletivos."
+    )
+    found_fp = set(ext.extract("Analista Jr", texto_fp))
+    assert "Microsoft Copilot" in found_fp
+    assert {
+        ".NET", "SOLID", "GitHub Copilot", "UX/UI", "APIs",
+        "Eletrônica", "Engenharia de Software", "Banco de Dados",
+    }.isdisjoint(found_fp)
+
+    texto_ok = (
+        "Desenvolvimento em .NET e princípios SOLID. Conhecimento em Azure AD, Microsoft Entra ID, "
+        "Microsoft Intune, PowerPoint, Outlook, Wi-Fi, Google Workspace, Cloud Computing, "
+        "GitHub, GitHub Actions, GitLab, DevOps, Observabilidade, OpenTelemetry, "
+        "Testes Unitários, Code Review, Levantamento de Requisitos, JSON, Virtualização e PRTG."
+    )
+    found_ok = set(ext.extract("Engenheiro de Software", texto_ok))
+    assert {
+        ".NET", "SOLID", "Microsoft Entra ID", "Microsoft Intune",
+        "PowerPoint", "Outlook", "Wi-Fi", "Google Workspace", "Cloud Computing",
+        "GitHub", "GitHub Actions", "GitLab", "DevOps", "Observabilidade",
+        "Testes Unitários", "Code Review", "Levantamento de Requisitos",
+        "JSON", "Virtualização", "PRTG",
+    } <= found_ok
+    assert "Azure" not in found_ok

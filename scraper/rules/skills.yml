@@ -88,7 +88,10 @@ frameworks:
   NestJS: [nestjs, nest js, nest]
   Express: [express js, expressjs, express]
   Fastify: [fastify]
-  .NET: [net, dotnet, asp net, net core, asp net core, dot net]
+  .NET:
+    aliases: [dotnet, asp net, net core, asp net core, dot net]
+    padroes_originais:
+      - '(?i:(?<![a-z0-9])\.net(?![a-z0-9]))'
   Spring: [spring, spring boot, spring framework, springboot]
   Quarkus: [quarkus]
   Micronaut: [micronaut]
@@ -130,6 +133,7 @@ dados:
   Excel: [excel, planilhas excel, excel avancado]
   Planilhas: [planilha, planilhas]
   Word: [word, microsoft word]
+  PowerPoint: [powerpoint, power point, microsoft powerpoint]
   Pacote Office: [pacote office, pacotte office, microsoft office, ms office, ferramentas office, aplicativos do office]
   Google Sheets: [google sheets, planilhas google, google planilhas]
   Pandas: [pandas]
@@ -181,7 +185,8 @@ dados:
 inteligencia_artificial:
   Inteligência Artificial: [inteligencia artificial, ia, artificial intelligence]
   Assistentes de IA: [assistentes de ia, assistente de ia]
-  GitHub Copilot: [github copilot, copilot]
+  GitHub Copilot: [github copilot]
+  Microsoft Copilot: [microsoft copilot, copilot studio, m365 copilot, copilot 365]
   Cursor: [cursor]
   Claude Code: [claude code]
   Codex: [codex]
@@ -232,15 +237,21 @@ cloud_devops:
   AZ-900 (Azure Fundamentals): [az 900, azure fundamentals]
   GCP: [gcp, google cloud, google cloud platform]
   OCI: [oci, oracle cloud, oracle cloud infrastructure]
+  Cloud Computing: [cloud computing, computacao em nuvem]
   Docker: [docker]
   Kubernetes: [kubernetes, kubernets, k8s]
   Terraform: [terraform]
   Ansible: [ansible]
+  DevOps: [devops]
   Azure DevOps: [azure devops, azuredevops]
   Jenkins: [jenkins]
   n8n: [n8n, n8n.io]
   Git: [git]
+  GitHub: [github]
+  GitHub Actions: [github actions]
+  GitLab: [gitlab]
   CI/CD: [ci cd, integracao continua, continuous integration, continuous delivery]
+  Observabilidade: [observabilidade, observability, opentelemetry]
   Linux: [linux, ubuntu, centos, debian, redhat, rhel]
   Nginx: [nginx]
   RabbitMQ: [rabbitmq, rabbit mq]
@@ -277,6 +288,7 @@ qa_testes:
       - 'testes (?:unitarios (?:ou )?|funcionais e nao funcionais )?(?:manuais (?:e ou|e|ou) )?(?:automatizados|automaticos)'
       - 'testes sejam estes manuais ou automatizados'
   Testes Manuais: [testes manuais, teste manual, testes sejam estes manuais, testes funcionais e nao funcionais manuais]
+  Testes Unitários: [testes unitarios, teste unitario, unit tests, unit testing]
   Testes Funcionais:
     aliases: [testes funcionais, teste funcional, teste e validacao de funcionalidades, testes e validacoes das funcionalidades, testes como funcionais, validacoes funcionais]
     padroes:
@@ -306,7 +318,8 @@ suporte_infra:
   LAN/WAN: [lan, wan]
   Switches: [switches, switching]
   Roteadores: [roteadores, routing]
-  Cabeamento Estruturado: [cabeamento estruturado, cabos de rede, montagem de racks]
+  Wi-Fi: [wi fi, wifi, redes sem fio, rede sem fio, wireless]
+  Cabeamento Estruturado: [cabeamento estruturado, cabos de rede, montagem de racks, montagem fisica de racks, cabeamento de rede, cabeamento]
   Fibra Óptica: [fibra optica]
   FTTH: [ftth]
   GPON: [gpon]
@@ -409,11 +422,15 @@ suporte_infra:
     gestao de incidentes, gerenciamento de incidentes, tratamento de incidentes,
     atendimento de incidentes, registrando incidentes, priorizar incidentes,
     resolucao de incidentes e chamados, documentacao de incidentes de suporte,
+    abertura de chamado, chamados de ti, chamados nao resolvidos,
+    ciclo de vida dos chamados, acompanhamento de chamados de ti,
+    atendimento e acompanhamento de chamados, registrar acompanhar e solucionar chamados,
   ]
   Zendesk: [zendesk]
 
   GLPI: [glpi]
   Zabbix: [zabbix]
+  PRTG: [prtg]
   Suporte Remoto:
     aliases: [
       suporte remoto, suporte presencial e remoto, suporte presencial remoto,
@@ -422,7 +439,8 @@ suporte_infra:
       acesso remoto, acessos remotos,
       intervencao remota em estacao de trabalho,
       suporte tecnico presencial remoto, atendimentos tecnicos remotos,
-      suporte remoto e in loco,
+      suporte remoto e in loco, presencial e remoto, atender clientes remotamente,
+      atendimento remoto,
     ]
     padroes:
       - '(?:suporte|atendimento)(?: tecnico)?(?: inicial)?(?: (?:aos?|a) (?:usuarios(?: finais)?|clientes|colaboradores))?(?: de forma)? (?:presencial(?: (?:in loco|field))? (?:e|ou) remot[oa]|remot[oa](?:mente)?|presencialmente(?: por telefone)? (?:e ou|e|ou) remotamente)'
@@ -436,6 +454,9 @@ suporte_infra:
   VirtualBox: [virtualbox, virtual box, xp mode, virtual pc]
   SharePoint: [sharepoint]
   OneDrive: [onedrive, one drive]
+  Outlook: [outlook, microsoft outlook]
+  Google Workspace: [google workspace, g suite, gsuite]
+  Microsoft Intune: [intune, microsoft intune]
   Microsoft Teams:
     aliases: [microsoft teams, ms teams]
     padroes:
@@ -464,6 +485,9 @@ suporte_infra:
       montagem instalacao de programas e configuracao inicial de computadores,
       troubleshoot hardware and peripheral issues involving computers,
       manutencao configuracao de desktops, manutencao configuracao e suporte tecnico em computadores,
+      manutenao de computadores, troca de pecas de computador, formatacao de computador,
+      instalacao e configuracao de computadores, manutencao e configuracao de computadores,
+      consertar computadores,
     ]
     padroes:
       - 'manutenc(?:ao|oes)(?: (?:preventiv[ao]s?|corretiv[ao]s?|basica|de primeiro nivel|e corretiv[ao]s?|e suporte|e utilizacao|e configuracao|e troubleshooting|e reparo|e preparacao|substituicao remanejamento e atualizacao)){0,2} (?:de|em) (?:microcomputadores|computadores|notebooks|desktops|estacoes de trabalho|pcs?|hardware notebooks|equipamentos de informatica estacoes de trabalho)'
@@ -471,6 +495,7 @@ suporte_infra:
   Manutenção Preventiva: [manutencao preventiva, manutencoes preventivas, manutencao corretiva e preventiva, manutencoes corretivas e preventivas, verificacao preventiva dos equipamentos, suporte corretivo preventivo, preventivas remotas, ordens de servico preventivas]
   VMware: [vmware, vsphere, esxi, vcenter]
   Hyper-V: [hyper-v, hyper v]
+  Virtualização: [virtualizacao, maquinas virtuais, virtual machines]
 
   Cisco: [cisco]
   SIP: [sip, sip trunk]
@@ -499,6 +524,7 @@ seguranca:
   Gestão de Vulnerabilidades: [gestao de vulnerabilidades, analise de vulnerabilidades, gerenciamento de vulnerabilidades, identificar e corrigir vulnerabilidades, gestao de patches vulnerabilidades]
   OAuth: [oauth, oauth2]
   JWT: [jwt, json web token]
+  Microsoft Entra ID: [entra id, microsoft entra id, azure ad, azure active directory]
   IAM:
     aliases: [
       iam, identity and access management, gestao de acesso, gestao de acessos, gestao de identidades,
@@ -536,7 +562,10 @@ engenharia_praticas:
   Businessmap/Kanbanize: [businessmap, business map, kanbanize]
   Microserviços: [microservicos, microsservicos, micro services, microservices]
   POO: [poo, orientacao a objetos, programacao orientada a objetos, oop, object oriented programming, object oriented, desenvolvimento orientado a objetos, software orientado a objetos, sistemas orientados a objetos]
-  SOLID: [solid, principios solid]
+  SOLID: ["~SOLID", principios solid, principio solid]
+  Code Review: [code review, revisao de codigo, revisoes de codigo]
+  Levantamento de Requisitos: [levantamento de requisitos, analise de requisitos, engenharia de requisitos]
+  JSON: [json]
   Clean Code: [clean code, codigo limpo]
   Clean Architecture: [clean architecture, arquitetura limpa]
   Arquitetura Hexagonal: [arquitetura hexagonal]

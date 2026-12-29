@@ -19,7 +19,7 @@ aliases_contextuais:
   APIs:
     api:
       nao_seguido_por: [rest, restful, gateway]
-      nao_precedido_por: [rest, restful, rest web, restful web]
+      nao_precedido_por: [rest, restful, rest web, restful web, context, pyspark, pypsark]
     apis:
       nao_seguido_por: [rest, restful]
       nao_precedido_por: [rest, restful, rest web, restful web]
@@ -27,9 +27,22 @@ aliases_contextuais:
     azure:
       nao_seguido_por:
         - devops
+        - ad
+        - active directory
     microsoft azure:
       nao_seguido_por:
         - devops
+        - ad
+        - active directory
+  DevOps:
+    devops:
+      nao_precedido_por:
+        - azure
+  GitHub:
+    github:
+      nao_seguido_por:
+        - copilot
+        - actions
   Node.js:
     node:
       nao_seguido_por:
@@ -97,6 +110,7 @@ aliases_contextuais:
   UX/UI:
     ui:
       nao_precedido_por: [shadcn]
+      nao_seguido_por: [policies, policy, actions, action]
   CSS:
     css:
       nao_precedido_por: [tailwind]
@@ -125,6 +139,14 @@ descartar:
     - "ao delivery alavancada por tecnologia e inteligencia artificial"
     - "empresa oferece servicos em nuvem cloud ciberseguranca inteligencia artificial e desenvolvimento de software"
     - "dispositivos moveis e inteligencia artificial responsabilidades e atribuicoes"
+    - "somos uma empresa de tecnologia orientada por dados que une conhecimento inteligencia artificial"
+    - "solucoes tecnologicas em inteligencia artificial"
+    - "combinamos especialistas ferramentas e inteligencia artificial"
+  AWS:
+    - "parcerias estrategicas incluindo aws"
+    - "com parceiros como microsoft google aws"
+  Banco de Dados:
+    - "mantidos nos bancos de dados para consideracao em futuros processos seletivos"
   Cibersegurança:
     - "somos especialistas em tecnologia infraestrutura de rede e ciberseguranca"
     - "every cybersecurity"

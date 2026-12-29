@@ -670,3 +670,27 @@ def test_tech_gate_exclui_ruido_da_auditoria_gupy_e_preserva_qa(clf, title, desc
     result = clf.is_tech(title, description)
 
     assert result is expected
+
+
+@pytest.mark.parametrize(
+    ("title", "description", "expected"),
+    [
+        ("MSO - Inspetor(a) de Solda N1 LP/PM Escalador - Offshore", "Caldeiraria e soldagem industrial.", False),
+        ("Analista de Desenvolvimento de Embalagem Jr", "Normas ANVISA e BPF na indústria farmacêutica.", False),
+        ("Analista de Sistemas de Gestão Integrado Júnior", "Normas ISO 9001, ISO 14001 e FMEA.", False),
+        ("ESTAGIÁRIO(A) (DESENVOLVIMENTO DE PROJETOS DE IRRIGAÇÃO)", "Projetos de irrigação agrícola.", False),
+        ("Advogado(a) Júnior | Cível e Consumerista | Setor de Telecomunicações", "Peças processuais e OAB ativa.", False),
+        ("Enfermeiro I", "Assistência clínica e registro no COREN.", False),
+        ("Eletricista de Redes I", "Redes de distribuição de energia elétrica e baixa tensão.", False),
+        ("Controlador(a) Operador(a) do Sistema Elétrico I", "Manobras e linha viva.", False),
+        ("PESSOA COMPRADORA JÚNIOR - FOCO EM TI, TELECOM E MARKETING", "Negociação com fornecedores e RFPs.", False),
+        ("Analista de Qualidade JR", "Controle de qualidade, FSSC 22000 e microbiologia na indústria de lácteos.", False),
+        ("Analista de Qualidade JR", "Testes automatizados com Cypress, Postman e Selenium.", True),
+        ("Assistente Análise Técnica Jr", "Regulação de internações, guias hospitalares e registro no COREN.", False),
+        ("Auxiliar Administrativo - Tecnologia/Informática", "Acompanhamento de faturamentos e lançamento de notas fiscais.", False),
+        ("Assistente de Instalação – Sistemas de Segurança (CFTV)", "Instalação de cerca elétrica, automação de portões e alarme de intrusão.", False),
+        ("Analista de Suporte N1", "Atendimento de chamados técnicos, Active Directory e redes de computadores.", True),
+    ],
+)
+def test_tech_gate_exclui_ruido_da_auditoria_15k_e_preserva_ti(clf, title, description, expected):
+    assert clf.is_tech(title, description) is expected

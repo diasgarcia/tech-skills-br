@@ -324,6 +324,40 @@ tech_gate:
     - assistente pesquisa desenvolvimento
     - analista de pesquisa desenvolvimento
     - desenvolvimento tecnico diretoria comercial
+    # Casos confirmados na auditoria da amostra de 15k (v2026.12.29):
+    # saude, juridico, eletrica, qualidade industrial, compras e agronegocio.
+    - sistema eletrico
+    - eletricista de redes
+    - sistema tintometrico
+    - treinamentos e desenvolvimento
+    - sistemas de incendio
+    - pessoa compradora
+    - comprador junior
+    - compradora junior
+    - comprador jr
+    - compradora jr
+    - enfermeiro
+    - enfermeira
+    - estagio em farmacia
+    - estagiario em farmacia
+    - estagiaria em farmacia
+    - estagiario a em farmacia
+    - p d analitico
+    - desenvolvimento imobiliario
+    - advogado
+    - advogada
+    - advogado a
+    - projetos de irrigacao
+    - inspetor a de solda
+    - inspetora de solda
+    - solda n1
+    - sistemas de gestao integrado
+    - sistemas de gestao integrada
+    - desenvolvimento de embalagem
+    - desenvolvimento e producao e suprimentos
+    - estagiario na area de marketing
+    - estagiaria na area de marketing
+    - estagio em marketing
 
   # Alguns titulos tambem nomeiam funcoes validas de TI. Nesses casos, a vaga
   # so e bloqueada quando a descricao confirma o contexto fora do recorte.
@@ -516,6 +550,113 @@ tech_gate:
       descricao:
         - ministrar aulas
         - metodologia senai
+    # Casos confirmados na auditoria da amostra de 15k (v2026.12.29):
+    # titulos genericos que exigem confirmacao pela descricao para nao bloquear TI.
+    - titulo:
+        - analista de qualidade
+      descricao:
+        - seguranca de alimentos
+        - microbiologia
+        - fssc 22000
+        - industria de lacteos
+    - titulo:
+        - analista de suporte
+        - tecnico de suporte
+        - suporte remoto
+        - suporte rede autorizada
+      descricao:
+        - concessionaria
+        - checklist de veiculos
+        - checklist dos veiculos
+        - esquema eletrico
+        - falhas mecanicas
+        - falhas tecnicas mecanicas
+        - suporte tecnico em maquinas e equipamentos
+        - maquinas e equipamentos industriais
+    - titulo:
+        - auxiliar tecnico
+        - assistente tecnico
+        - tecnico em eletronica
+        - tecnico em eletroeletronica
+      descricao:
+        - equipamentos odontologicos
+        - equipamentos hospitalares
+        - controle de trafego
+        - manutencao pesada
+        - portas giratorias
+        - maquinas e equipamentos industriais
+        - manutencao de maquinas e equipamentos
+        - sistemas eletricos embarcados
+    - titulo:
+        - designer de produto
+      descricao:
+        - mobiliario
+        - marcenaria
+        - tapecaria
+    - titulo:
+        - estagio tecnico de produtos
+        - engenharia de produto
+      descricao:
+        - layout fabril
+        - manufatura enxuta
+        - creo parametric
+        - manufatura aditiva
+    - titulo:
+        - estagiario a de negocios
+        - estagiario de negocios
+        - estagiaria de negocios
+      descricao:
+        - apresentacoes comerciais
+        - tratamento de imagens
+    - titulo:
+        - comercial
+      descricao:
+        - elaboracao de propostas
+        - pedidos de compra
+        - planilhas comerciais
+    - titulo:
+        - assistente administrativo
+        - auxiliar administrativo
+      descricao:
+        - pagamentos bancarios
+        - xerox
+        - lancamento de notas fiscais
+        - acompanhamento de faturamentos
+        - gestao de contratos
+        - relatorios administrativos
+    - titulo:
+        - assistente analise tecnica
+      descricao:
+        - coren
+        - internacoes
+        - guias hospitalares
+    - titulo:
+        - design arte
+      descricao:
+        - diagramacao
+        - revistas impressas
+    - titulo:
+        - engenharia civil
+        - conserva
+      descricao:
+        - conservacao rodoviaria
+        - drenagem
+        - rocada
+    - titulo:
+        - estagiario na area de ti
+        - estagio em ti
+      descricao:
+        - robotica educacional
+        - lego education
+    - titulo:
+        - sistemas de seguranca
+        - cftv
+        - ctfv
+      descricao:
+        - cerca eletrica
+        - automacao de portoes
+        - alarme de intrusao
+        - sdai
 
 
   descricao: # sinais estritos -- precisam sobreviver ao boilerplate das descricoes

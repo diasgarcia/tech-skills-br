@@ -37,7 +37,7 @@ _ROTULO_COLADO_RE = re.compile(
     r"Ter (?:desenvolvido|experi[eê]ncia))(?=\b|[A-ZÀ-ÖØ-Þ]))"
 )
 _CURSOS_RE = (
-    r"engenharia|ci[eê]ncias?|sistemas|tecnologia|matem[aá]tica|estat[ií]stica|"
+    r"engenharia|ci[eê]ncias?|sistemas|tecnologia|inform[aá]tica|matem[aá]tica|estat[ií]stica|"
     r"el[eé]trica|eletrot[eé]cnica|eletr[oô]nica|mecatr[oô]nica|automa[cç][aã]o|"
     r"redes de computadores|an[aá]lise e desenvolvimento de sistemas|[aá]reas? correlatas?"
 )
@@ -46,6 +46,9 @@ _FORMACAO_RE = re.compile(
     r"|forma[cç][aã]o\s+(?=(?:" + _CURSOS_RE + r")\b)"
     r"|(?:ensino )?superior\s+(?:tecn[oó]logo|bacharelado)(?:\s+ou\s+(?:tecn[oó]logo|bacharelado))?"
     r"\s+(?=(?:" + _CURSOS_RE + r")\b)"
+    r"|(?:ensino\s+)?superior(?:\s+(?:complet[oa]|em\s+andamento|ou|cursando))*\s+nos?\s+cursos?\s+de\s+"
+    r"|cursos?\s+t[eé]cnicos?(?:\s+(?:complet[oa]s?|conclu[ií]d[oa]s?|em\s+andamento|ou))*\s+em\s+"
+    r"|estudantes?\s+ou\s+formad[oa]s?\s+em\s+[aá]reas?\s+como\s*:?\s*"
     r"|ensino\s+m[eé]dio\s+t[eé]cnico\s+(?:completo\s+)?em\s+cursos?\s+de\s+"
     r"|(?:forma[cç][aã]o|gradua[cç][aã]o|(?:ensino\s+)?superior|bacharelado)\s+"
     r"(?:(?:acad[eê]mica|superior|t[eé]cnic[ao]|tecn[oó]log[ao]|complet[ao]|"
