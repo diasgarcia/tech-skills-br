@@ -136,9 +136,13 @@ describe('Footer', () => {
   it('mantém rótulos no desktop e versão resumida no mobile', () => {
     const fixture = render();
     const element = fixture.nativeElement as HTMLElement;
+    const currentYear = String(new Date().getFullYear());
 
     expect(element.querySelector('.hide-mobile')?.textContent).toContain('Tech Skills Brasil');
-    expect(element.querySelector('.show-mobile')?.textContent).toBe('Tech Skills Brasil · 2026');
+    expect(element.querySelector('.hide-mobile')?.textContent).toContain(`· ${currentYear}`);
+    expect(element.querySelector('.show-mobile')?.textContent).toBe(
+      `Tech Skills Brasil · ${currentYear}`,
+    );
     const labels = Array.from(
       element.querySelectorAll('.footer-link-label'),
       (el) => el.textContent,

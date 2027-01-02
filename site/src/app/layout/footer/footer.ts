@@ -18,6 +18,7 @@ interface Freshness {
 })
 export class Footer {
   protected readonly analytics = inject(AnalyticsService);
+  protected readonly currentYear = new Date().getFullYear();
   private readonly api = inject(ApiService);
 
   protected readonly freshness = computed<Freshness>(() => {
